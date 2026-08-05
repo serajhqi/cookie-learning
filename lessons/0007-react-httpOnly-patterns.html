@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson 7: React + HttpOnly Cookies</title>
+  <link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+
+<button class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode">🌓</button>
+
+<nav class="sidebar">
+  <h3>Lessons</h3>
+  <ul>
+    <li><a href="0001-what-cookies-are.html">1. What Cookies Are</a></li>
+    <li><a href="0002-cookie-attributes.html">2. Cookie Attributes</a></li>
+    <li><a href="0003-cookie-security-attributes.html">3. Security Attributes</a></li>
+    <li><a href="0004-cookies-vs-storage.html">4. Cookies vs Storage</a></li>
+    <li><a href="0005-tokens-and-cookies.html">5. Tokens &amp; Cookies</a></li>
+    <li><a href="0006-cookie-debugging.html">6. Cookie Debugging</a></li>
+    <li><strong>7. React + HttpOnly</strong></li>
+    <li><a href="0008-best-practices.html">8. Best Practices</a></li>
+  </ul>
+  <h3 style="margin-top:1.5rem">In This Lesson</h3>
+  <ul>
+    <li><a href="#the-fundamental-insight">The Fundamental Insight</a></li>
+    <li><a href="#architecture">Architecture Diagram</a></li>
+    <li><a href="#pattern-login-logout">Pattern 1: Login/Logout</a></li>
+    <li><a href="#pattern-auth-status">Pattern 2: Auth Status</a></li>
+    <li><a href="#pattern-token-refresh">Pattern 3: Token Refresh</a></li>
+    <li><a href="#pattern-csrf">Pattern 4: CSRF Protection</a></li>
+    <li><a href="#server-setup">Server-Side Setup</a></li>
+    <li><a href="#common-mistakes">Common Mistakes</a></li>
+    <li><a href="#quiz">Check Yourself</a></li>
+    <li><a href="#key-takeaways">Key Takeaways</a></li>
+  </ul>
+</nav>
+
+<main>
+  <h1>React + HttpOnly Cookies</h1>
+  <p class="subtitle">Lesson 7 — Complete auth patterns for React applications</p>
+
+  <p>
+    This is the capstone lesson that ties everything together. You've learned what cookies are, how
+    security attributes work, and why HttpOnly matters. Now we'll see how React applications actually
+    implement authentication using HttpOnly cookies — and why the patterns are simpler than you think.
+  </p>
+
+  <section id="the-fundamental-insight">
+    <h2>The Fundamental Insight</h2>
+    <p>
+      Here is the single most important thing to understand about React and HttpOnly cookies:
+    </p>
+
+    <div class="callout callout-note">
+      <strong>HttpOnly cookies are INVISIBLE to React — and that's the whole point.</strong>
+      React never needs to "store" the auth token. React never needs to "read" the auth token.
+      The browser handles everything automatically. This is a FEATURE, not a bug — it's what makes
+      them secure.
+    </div>
+
+    <p>
+      When you use localStorage to store a JWT, your JavaScript code must:
+    </p>
+    <ol style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li>Receive the token from the server response</li>
+      <li>Parse it and store it in localStorage</li>
+      <li>Read it back on every request</li>
+      <li>Attach it as an Authorization header</li>
+      <li>Handle refresh, expiry, and rotation manually</li>
+    </ol>
+
+    <p>
+      When you use HttpOnly cookies, your React code does <strong>none of that</strong>. The server
+      sets a cookie, the browser sends it back automatically, and React doesn't even know it exists.
+      You just make API calls and check if the server says you're logged in.
+    </p>
+
+    <div class="callout callout-tip">
+      <strong>Mental model</strong>
+      Think of it like a bouncer at a club. With localStorage, you carry your own ID card and show it
+      at the door. With HttpOnly cookies, the bouncer gives you a wristband that only the bouncer
+      can verify — you never see or touch it yourself.
+    </div>
+  </section>
+
+  <section id="architecture">
+    <h2>Architecture: How It All Fits Together</h2>
+
+    <div class="diagram">
+      <svg viewBox="0 0 640 340" xmlns="http://www.w3.org/2000/svg" style="max-width:560px">
+        <!-- React App -->
+        <rect x="20" y="30" width="180" height="70" rx="8" fill="#3498db" opacity="0.15" stroke="#3498db" stroke-width="1.5"/>
+        <text x="110" y="55" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="600" fill="#2c3e50">React App</text>
+        <text x="110" y="72" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#777">JavaScript (no token access)</text>
+        <text x="110" y="86" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#777">withCredentials: true</text>
+
+        <!-- Browser -->
+        <rect x="240" y="30" width="160" height="70" rx="8" fill="#f39c12" opacity="0.15" stroke="#f39c12" stroke-width="1.5"/>
+        <text x="320" y="55" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="600" fill="#2c3e50">Browser</text>
+        <text x="320" y="72" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#777">Cookie Jar</text>
+        <text x="320" y="86" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#777">HttpOnly: accessible ONLY here</text>
+
+        <!-- Server -->
+        <rect x="440" y="30" width="180" height="70" rx="8" fill="#e74c3c" opacity="0.15" stroke="#e74c3c" stroke-width="1.5"/>
+        <text x="530" y="55" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="600" fill="#2c3e50">API Server</text>
+        <text x="530" y="72" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#777">Sets &amp; validates cookies</text>
+        <text x="530" y="86" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#777">Res.cookie() / req.cookies</text>
+
+        <!-- React -> Browser arrow -->
+        <line x1="200" y1="65" x2="240" y2="65" stroke="#3498db" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+        <text x="220" y="58" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#3498db">HTTP</text>
+
+        <!-- Browser -> Server arrow -->
+        <line x1="400" y1="55" x2="440" y2="55" stroke="#e74c3c" stroke-width="1.5" marker-end="url(#arrow-red)"/>
+        <text x="420" y="48" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#e74c3c">auto</text>
+
+        <!-- Server -> Browser arrow (Set-Cookie) -->
+        <line x1="440" y1="85" x2="400" y2="85" stroke="#e74c3c" stroke-width="1.5" marker-end="url(#arrow-red)"/>
+        <text x="420" y="102" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#e74c3c">Set-Cookie</text>
+
+        <!-- Flow steps -->
+        <rect x="20" y="130" width="600" height="195" rx="8" fill="#f8f6f3" stroke="#ddd" stroke-width="1"/>
+
+        <!-- Step 1 -->
+        <circle cx="55" cy="158" r="12" fill="#3498db" opacity="0.15" stroke="#3498db" stroke-width="1.5"/>
+        <text x="55" y="162" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="600" fill="#3498db">1</text>
+        <text x="80" y="162" font-family="sans-serif" font-size="11" fill="#2c3e50">React calls <tspan font-family="monospace" font-size="10">api.post('/auth/login', {'{'} email, password {'}'})</tspan></text>
+
+        <!-- Step 2 -->
+        <circle cx="55" cy="190" r="12" fill="#e74c3c" opacity="0.15" stroke="#e74c3c" stroke-width="1.5"/>
+        <text x="55" y="194" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="600" fill="#e74c3c">2</text>
+        <text x="80" y="194" font-family="sans-serif" font-size="11" fill="#2c3e50">Server responds: <tspan font-family="monospace" font-size="10">Set-Cookie: access_token=eyJhbG...; HttpOnly; Secure; SameSite=Lax</tspan></text>
+
+        <!-- Step 3 -->
+        <circle cx="55" cy="222" r="12" fill="#f39c12" opacity="0.15" stroke="#f39c12" stroke-width="1.5"/>
+        <text x="55" y="226" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="600" fill="#f39c12">3</text>
+        <text x="80" y="226" font-family="sans-serif" font-size="11" fill="#2c3e50">Browser stores cookie in cookie jar (invisible to React)</text>
+
+        <!-- Step 4 -->
+        <circle cx="55" cy="254" r="12" fill="#3498db" opacity="0.15" stroke="#3498db" stroke-width="1.5"/>
+        <text x="55" y="258" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="600" fill="#3498db">4</text>
+        <text x="80" y="258" font-family="sans-serif" font-size="11" fill="#2c3e50">Next request: Browser auto-attaches cookie → Server validates → Authenticated!</text>
+
+        <!-- Step 5 -->
+        <circle cx="55" cy="286" r="12" fill="#27ae60" opacity="0.15" stroke="#27ae60" stroke-width="1.5"/>
+        <text x="55" y="290" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="600" fill="#27ae60">5</text>
+        <text x="80" y="290" font-family="sans-serif" font-size="11" fill="#2c3e50">React never reads, stores, or manages the token — it's completely hands-off</text>
+
+        <!-- Arrow markers -->
+        <defs>
+          <marker id="arrow-blue" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#3498db"/>
+          </marker>
+          <marker id="arrow-red" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#e74c3c"/>
+          </marker>
+        </defs>
+      </svg>
+    </div>
+
+    <p>
+      The key insight: <strong>React only talks to the server via HTTP</strong>. The browser's cookie
+      jar sits in between, automatically attaching the HttpOnly cookie to every request. React never
+      sees the token — it doesn't need to.
+    </p>
+  </section>
+
+  <section id="pattern-login-logout">
+    <h2>Pattern 1: Simple Login/Logout</h2>
+    <p>
+      The foundation of any auth system. Notice how little React code is involved — the server does
+      the heavy lifting, and the browser handles storage.
+    </p>
+
+    <h3>The API Client</h3>
+    <p>
+      First, configure your HTTP client to send cookies with every request. This is the single most
+      important setting in the entire auth system.
+    </p>
+
+<pre><code>// api.js — configured axios instance
+import axios from 'axios';
+
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL,
+  withCredentials: true  // CRITICAL: sends cookies
+});
+
+export default api;</code></pre>
+
+    <div class="callout callout-warning">
+      <strong>Without <code>withCredentials: true</code>, cookies are never sent.</strong>
+      This is the #1 mistake developers make. If your API calls work in Postman but not in the
+      browser, this is almost certainly why.
+    </div>
+
+    <p>For fetch API instead of axios:</p>
+
+<pre><code>// Using fetch instead of axios
+const res = await fetch('/api/data', {
+  credentials: 'include'  // CRITICAL: sends cookies
+});</code></pre>
+
+    <h3>Login Page</h3>
+
+<pre><code>// LoginPage.jsx
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import api from './api';
+
+export function LoginPage() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const navigate = useNavigate();
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api.post('/auth/login', { email, password });
+      // HttpOnly cookie is now set by the server
+      // React doesn't see it, but the browser stores it
+      navigate('/dashboard');
+    } catch (err) {
+      setError('Invalid credentials');
+    }
+  };
+
+  return (
+    &lt;form onSubmit={handleSubmit}&gt;
+      &lt;input type="email" value={email}
+        onChange={e =&gt; setEmail(e.target.value)} /&gt;
+      &lt;input type="password" value={password}
+        onChange={e =&gt; setPassword(e.target.value)} /&gt;
+      {error &amp;&amp; &lt;p className="error"&gt;{error}&lt;/p&gt;}
+      &lt;button type="submit"&gt;Sign In&lt;/button&gt;
+    &lt;/form&gt;
+  );
+}</code></pre>
+
+    <h3>Logout Button</h3>
+
+<pre><code>// LogoutButton.jsx
+import { useNavigate } from 'react-router-dom';
+import api from './api';
+
+export function LogoutButton() {
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    await api.post('/auth/logout');
+    // Server clears the HttpOnly cookie
+    navigate('/login');
+  };
+
+  return &lt;button onClick={handleLogout}&gt;Logout&lt;/button&gt;;
+}</code></pre>
+
+    <div class="callout callout-note">
+      <strong>No token cleanup needed</strong>
+      Notice there's no <code>localStorage.removeItem()</code> call. No state to clear. No token
+      to revoke in client storage. The server simply clears the cookie, and the browser stops
+      sending it. That's it.
+    </div>
+  </section>
+
+  <section id="pattern-auth-status">
+    <h2>Pattern 2: Checking Auth Status</h2>
+    <p>
+      Since you can't read the HttpOnly cookie directly, you ask the server: "Am I logged in?"
+      This is done via a simple API endpoint that returns the current user's info if the cookie
+      is valid.
+    </p>
+
+    <h3>Custom Hook: useAuth</h3>
+
+<pre><code>// useAuth.js — custom hook
+import { useState, useEffect } from 'react';
+import api from './api';
+
+export function useAuth() {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() =&gt; {
+    api.get('/auth/me')
+      .then(res =&gt; setUser(res.data.user))
+      .catch(() =&gt; setUser(null))
+      .finally(() =&gt; setLoading(false));
+  }, []);
+
+  return { user, loading, isAuthenticated: !!user };
+}</code></pre>
+
+    <h3>Using It in App</h3>
+
+<pre><code>// App.jsx
+import { useAuth } from './useAuth';
+import { LoginPage } from './LoginPage';
+import { Dashboard } from './Dashboard';
+import { Spinner } from './Spinner';
+
+function App() {
+  const { user, loading } = useAuth();
+
+  if (loading) return &lt;Spinner /&gt;;
+  if (!user) return &lt;LoginPage /&gt;;
+  return &lt;Dashboard user={user} /&gt;;
+}</code></pre>
+
+    <div class="callout callout-tip">
+      <strong>Why call <code>/auth/me</code> on every page load?</strong>
+      Because the server is the source of truth. The cookie is just a key — the server decides
+      if it's valid, if it's expired, if the user has been banned. Checking with the server
+      on load is the correct pattern, not a limitation.
+    </div>
+  </section>
+
+  <section id="pattern-token-refresh">
+    <h2>Pattern 3: Token Refresh</h2>
+    <p>
+      Access tokens are short-lived (15 minutes). Refresh tokens are longer-lived (7 days). When
+      the access token expires, you need to silently get a new one without logging the user out.
+      With HttpOnly cookies, the server handles both tokens — React just retries the failed request.
+    </p>
+
+    <h3>Axios Interceptors for Auto-Refresh</h3>
+
+<pre><code>// api.js — with interceptors for token refresh
+import axios from 'axios';
+
+const api = axios.create({
+  baseURL: '/api',
+  withCredentials: true
+});
+
+// Track if we're already refreshing to avoid loops
+let isRefreshing = false;
+let failedQueue = [];
+
+const processQueue = (error) =&gt; {
+  failedQueue.forEach(prom =&gt; {
+    if (error) prom.reject(error);
+    else prom.resolve();
+  });
+  failedQueue = [];
+};
+
+api.interceptors.response.use(
+  (response) =&gt; response,
+  async (error) =&gt; {
+    const originalRequest = error.config;
+
+    if (error.response?.status === 401 &amp;&amp; !originalRequest._retry) {
+      if (isRefreshing) {
+        // Queue this request until refresh completes
+        return new Promise((resolve, reject) =&gt; {
+          failedQueue.push({ resolve, reject });
+        }).then(() =&gt; api(originalRequest));
+      }
+
+      originalRequest._retry = true;
+      isRefreshing = true;
+
+      try {
+        await api.post('/auth/refresh');
+        // Server issued new access token cookie
+        processQueue(null);
+        return api(originalRequest); // retry original request
+      } catch {
+        // Refresh failed — redirect to login
+        processQueue(error);
+        window.location.href = '/login';
+      } finally {
+        isRefreshing = false;
+      }
+    }
+    return Promise.reject(error);
+  }
+);
+
+export default api;</code></pre>
+
+    <div class="callout callout-note">
+      <strong>The user never sees the refresh.</strong>
+      When the access token expires, the interceptor catches the 401, silently refreshes the token
+      via a cookie-only endpoint, and retries the original request. From the user's perspective,
+      everything just works.
+    </div>
+
+    <h3>What Happens Server-Side During Refresh</h3>
+
+<pre><code>// Server-side refresh endpoint
+app.post('/auth/refresh', (req, res) =&gt; {
+  const refreshToken = req.cookies.refresh_token;
+
+  if (!refreshToken) return res.status(401).json({ error: 'No refresh token' });
+
+  const user = verifyRefreshToken(refreshToken);
+  if (!user) return res.status(401).json({ error: 'Invalid refresh token' });
+
+  // Issue new access token (short-lived)
+  const newAccessToken = generateAccessToken(user);
+  res.cookie('access_token', newAccessToken, {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'lax',
+    maxAge: 900000,  // 15 minutes
+    path: '/'
+  });
+
+  res.json({ ok: true });
+});</code></pre>
+  </section>
+
+  <section id="pattern-csrf">
+    <h2>Pattern 4: CSRF Protection with Double Submit</h2>
+    <p>
+      HttpOnly cookies are automatically sent with requests — which means they're vulnerable to
+      CSRF (Cross-Site Request Forgery). An attacker's site could trigger requests to your API,
+      and the browser would happily attach the cookie. The defense? A CSRF token.
+    </p>
+
+    <h3>How Double Submit Works</h3>
+    <p>
+      The server sets <em>two</em> cookies:
+    </p>
+    <ol style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li><strong>HttpOnly cookie</strong> — contains the JWT (for authentication)</li>
+      <li><strong>Regular cookie</strong> — contains a CSRF token (accessible to JavaScript)</li>
+    </ol>
+
+    <p>
+      React reads the CSRF cookie and sends it as a header on state-changing requests. An attacker
+      can't read either cookie (cross-origin), so they can't forge the CSRF header.
+    </p>
+
+<pre><code>// Helper to read the CSRF cookie
+function getCsrfToken() {
+  return document.cookie
+    .split('; ')
+    .find(row =&gt; row.startsWith('csrf_token='))
+    ?.split('=')[1];
+}
+
+// Include in state-changing requests
+await api.post('/api/update', data, {
+  headers: { 'X-CSRF-Token': getCsrfToken() }
+});</code></pre>
+
+    <h3>Server-Side CSRF Setup</h3>
+
+<pre><code>// Server sets both cookies on login
+app.post('/auth/login', (req, res) =&gt; {
+  const user = authenticate(req.body);
+  const token = generateJWT(user);
+  const csrfToken = generateCsrfToken();
+
+  // Auth cookie — HttpOnly, can't be read by JS
+  res.cookie('access_token', token, {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'lax',
+    maxAge: 900000,
+    path: '/'
+  });
+
+  // CSRF cookie — NOT HttpOnly, readable by JS
+  res.cookie('csrf_token', csrfToken, {
+    httpOnly: false,   // React needs to read this
+    secure: true,
+    sameSite: 'strict',
+    maxAge: 900000,
+    path: '/'
+  });
+
+  res.json({ user: { id: user.id, name: user.name } });
+});
+
+// Middleware to validate CSRF on POST/PUT/DELETE
+function csrfProtection(req, res, next) {
+  if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(req.method)) {
+    const cookieToken = req.cookies.csrf_token;
+    const headerToken = req.headers['x-csrf-token'];
+
+    if (!cookieToken || !headerToken || cookieToken !== headerToken) {
+      return res.status(403).json({ error: 'CSRF token mismatch' });
+    }
+  }
+  next();
+}</code></pre>
+
+    <div class="callout callout-tip">
+      <strong>SameSite=Lax is your first line of defense</strong>
+      If you set <code>SameSite=Lax</code> on your auth cookie (as covered in
+      <a href="0003-cookie-security-attributes.html">Lesson 3</a>), CSRF is mostly prevented
+      already. The double-submit pattern is an additional layer for extra security.
+    </div>
+  </section>
+
+  <section id="server-setup">
+    <h2>Server-Side Setup (Node/Express)</h2>
+    <p>
+      Here's a complete Express.js setup that sets and clears HttpOnly cookies. This is the server
+      side of the React patterns above.
+    </p>
+
+<pre><code>// Server setting HttpOnly cookie on login
+app.post('/auth/login', (req, res) =&gt; {
+  const user = authenticate(req.body);
+  const token = generateJWT(user);
+
+  res.cookie('access_token', token, {
+    httpOnly: true,     // JS can't access it
+    secure: true,       // HTTPS only
+    sameSite: 'lax',    // CSRF protection
+    maxAge: 900000,     // 15 minutes
+    path: '/'
+  });
+
+  // Return user info (not the token!)
+  res.json({ user: { id: user.id, name: user.name } });
+});
+
+// Server clearing cookie on logout
+app.post('/auth/logout', (req, res) =&gt; {
+  res.clearCookie('access_token', {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'lax',
+    path: '/'
+  });
+  res.json({ message: 'Logged out' });
+});
+
+// Server checking auth status
+app.get('/auth/me', (req, res) =&gt; {
+  const token = req.cookies.access_token;
+  if (!token) return res.status(401).json({ error: 'Not authenticated' });
+
+  try {
+    const user = verifyJWT(token);
+    res.json({ user });
+  } catch {
+    res.status(401).json({ error: 'Invalid token' });
+  }
+});</code></pre>
+
+    <div class="callout callout-warning">
+      <strong><code>res.json({ user })</code> — not <code>res.json({ user, token })</code></strong>
+      Never send the JWT back in the response body. The token lives in the HttpOnly cookie only.
+      Sending it in the response body would expose it to JavaScript, defeating the entire purpose.
+    </div>
+  </section>
+
+  <section id="common-mistakes">
+    <h2>Common Mistakes in React</h2>
+
+    <div class="callout callout-warning">
+      <strong>Mistake 1: Forgetting credentials include</strong>
+      <code>fetch('/api/data')</code> won't send cookies. You need
+      <code>fetch('/api/data', { credentials: 'include' })</code> or
+      <code>axios.create({ withCredentials: true })</code>.
+    </div>
+
+    <div class="callout callout-warning">
+      <strong>Mistake 2: Trying to read HttpOnly cookies in JS</strong>
+      <code>document.cookie</code> will never show HttpOnly cookies. If you find yourself
+      reading a JWT from JavaScript, you've already lost the security benefit.
+    </div>
+
+    <div class="callout callout-warning">
+      <strong>Mistake 3: Storing JWT in localStorage "just in case"</strong>
+      This defeats the purpose. If you store the token in localStorage as a backup, you're
+      exposed to XSS just like before. The HttpOnly cookie IS your storage.
+    </div>
+
+    <div class="callout callout-warning">
+      <strong>Mistake 4: Not handling 401 responses</strong>
+      Without an interceptor to catch 401s and refresh the token, your users will get logged out
+      every time the access token expires (15 minutes). Implement the refresh pattern from
+      Pattern 3 above.
+    </div>
+
+    <div class="callout callout-warning">
+      <strong>Mistake 5: Using <code>*</code> in CORS Allow-Origin</strong>
+      When using credentials (cookies), the server cannot return <code>Access-Control-Allow-Origin: *</code>.
+      It must return a specific origin. Make sure your CORS config is set up correctly:
+      <code>Access-Control-Allow-Origin: https://your-app.com</code> and
+      <code>Access-Control-Allow-Credentials: true</code>.
+    </div>
+  </section>
+
+  <section id="quiz">
+    <h2>Check Yourself</h2>
+
+    <div class="quiz" id="quiz1">
+      <h4>Quiz 1</h4>
+      <p>Why does React not need to store or read the auth token when using HttpOnly cookies?</p>
+      <ul class="quiz-options">
+        <li data-correct="false">React stores it in a component state automatically</li>
+        <li data-correct="true">The browser handles the cookie automatically — React never sees it</li>
+        <li data-correct="false">The token is embedded in the HTML page source</li>
+        <li data-correct="false">React reads it from the DOM on every request</li>
+      </ul>
+      <div class="quiz-feedback"></div>
+    </div>
+
+    <div class="quiz" id="quiz2">
+      <h4>Quiz 2</h4>
+      <p>What happens when a user's access token expires and they make an API request?</p>
+      <ul class="quiz-options">
+        <li data-correct="false">The server crashes and returns a 500 error</li>
+        <li data-correct="false">The browser deletes all cookies automatically</li>
+        <li data-correct="true">The server returns 401, the interceptor refreshes the token, and retries</li>
+        <li data-correct="false">React detects the expiry and shows a login page</li>
+      </ul>
+      <div class="quiz-feedback"></div>
+    </div>
+
+    <div class="quiz" id="quiz3">
+      <h4>Quiz 3</h4>
+      <p>Why can't you use <code>Access-Control-Allow-Origin: *</code> with HttpOnly cookies?</p>
+      <ul class="quiz-options">
+        <li data-correct="false">The wildcard blocks all cookies for performance reasons</li>
+        <li data-correct="true">Browsers refuse to send credentials when the origin is a wildcard</li>
+        <li data-correct="false">CORS and cookies are completely unrelated</li>
+        <li data-correct="false">Only HTTPS supports wildcard CORS</li>
+      </ul>
+      <div class="quiz-feedback"></div>
+    </div>
+  </section>
+
+  <section id="key-takeaways">
+    <h2>Key Takeaways</h2>
+    <ul style="margin-left:1.5rem;">
+      <li>HttpOnly cookies are invisible to JavaScript — this is a <strong>feature</strong>, not a limitation.</li>
+      <li>React never stores, reads, or manages the auth token. The browser handles it.</li>
+      <li>The only critical setting is <code>withCredentials: true</code> (axios) or <code>credentials: 'include'</code> (fetch).</li>
+      <li>Use <code>/auth/me</code> to check login status — the server is the source of truth.</li>
+      <li>Implement token refresh with axios interceptors for seamless UX.</li>
+      <li>Never send the JWT in the response body — it belongs in the HttpOnly cookie only.</li>
+      <li>CSRF protection via SameSite cookies or double-submit pattern is essential.</li>
+      <li>This is the final lesson — you now have the complete picture of how cookies work on the web.</li>
+    </ul>
+  </section>
+
+  <section id="all-lessons">
+    <h2>All Lessons</h2>
+    <ul style="margin-left:1.5rem;">
+      <li><a href="0001-what-cookies-are.html">Lesson 1: What Cookies Are</a></li>
+      <li><a href="0002-cookie-attributes.html">Lesson 2: Cookie Attributes</a></li>
+      <li><a href="0003-cookie-security-attributes.html">Lesson 3: Security Attributes</a></li>
+      <li><a href="0004-cookies-vs-storage.html">Lesson 4: Cookies vs localStorage</a></li>
+      <li><a href="0005-tokens-and-cookies.html">Lesson 5: JWT Tokens</a></li>
+      <li><a href="0006-cookie-debugging.html">Lesson 6: Cookie Debugging</a></li>
+      <li><a href="0007-react-httpOnly-patterns.html">Lesson 7: React + HttpOnly Cookies (this lesson)</a></li>
+      <li><a href="0008-best-practices.html">Lesson 8: Best Practices &amp; Industry Standards</a></li>
+    </ul>
+  </section>
+
+  <div class="read-more">
+    <strong>Primary sources:</strong>
+    <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies" target="_blank">MDN: Using HTTP cookies</a> — the definitive reference for cookies.<br>
+    <a href="https://owasp.org/www-community/attacks/Session_hijacking_attack" target="_blank">OWASP: Session Management</a> — session management best practices.
+  </div>
+
+  <div class="callout callout-tip">
+    <strong>Questions?</strong>
+    Ask your teacher anything about this lesson. You've now completed the full journey from "what is a cookie?" to building production-ready auth in React. Understanding this flow is what separates frontend developers who truly understand security from those who just follow tutorials.
+  </div>
+
+  <div class="nav-links">
+    <a href="0006-cookie-debugging.html">← Previous: Cookie Debugging</a>
+    <a href="0008-best-practices.html">Next: Best Practices →</a>
+  </div>
+
+  <div class="footer">
+    Cookie Learning Workspace · Lesson 7 of 8
+  </div>
+</main>
+
+<script>
+(function() {
+  const toggle = document.getElementById('themeToggle');
+  const saved = localStorage.getItem('theme');
+  if (saved === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  toggle.addEventListener('click', () => {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    document.documentElement.setAttribute('data-theme', isDark ? '' : 'dark');
+    localStorage.setItem('theme', isDark ? 'light' : 'dark');
+  });
+})();
+
+document.querySelectorAll('.quiz').forEach(quiz => {
+  const options = quiz.querySelectorAll('.quiz-options li');
+  const feedback = quiz.querySelector('.quiz-feedback');
+
+  options.forEach(option => {
+    option.addEventListener('click', () => {
+      options.forEach(o => {
+        o.classList.add('disabled');
+        if (o.dataset.correct === 'true') o.classList.add('correct');
+      });
+
+      if (option.dataset.correct === 'true') {
+        feedback.className = 'quiz-feedback show correct';
+      } else {
+        option.classList.add('incorrect');
+        feedback.className = 'quiz-feedback show incorrect';
+      }
+
+      if (quiz.id === 'quiz1') {
+        feedback.textContent = option.dataset.correct === 'true'
+          ? 'Correct! The browser handles the cookie automatically. React never needs to see, store, or manage the token.'
+          : 'Not quite. The browser handles everything — React never sees the token, which is the whole point of HttpOnly.';
+      } else if (quiz.id === 'quiz2') {
+        feedback.textContent = option.dataset.correct === 'true'
+          ? 'Correct! An axios interceptor catches the 401, silently refreshes the token via a cookie endpoint, and retries the original request.'
+          : 'Not quite. The server returns 401, an interceptor refreshes the token silently, and retries — the user never notices.';
+      } else if (quiz.id === 'quiz3') {
+        feedback.textContent = option.dataset.correct === 'true'
+          ? 'Correct! Browsers refuse to include credentials (cookies) when the CORS origin is a wildcard, for security reasons.'
+          : 'Not quite. Browsers refuse to send credentials when Access-Control-Allow-Origin is a wildcard — it must be a specific origin.';
+      }
+    });
+  });
+});
+</script>
+
+</body>
+</html>

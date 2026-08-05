@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson 8: Best Practices &amp; Industry Standards</title>
+  <link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+
+<button class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode">🌓</button>
+
+<nav class="sidebar">
+  <h3>Lessons</h3>
+  <ul>
+    <li><a href="0001-what-cookies-are.html">1. What Cookies Are</a></li>
+    <li><a href="0002-cookie-attributes.html">2. Cookie Attributes</a></li>
+    <li><a href="0003-cookie-security-attributes.html">3. Security Attributes</a></li>
+    <li><a href="0004-cookies-vs-storage.html">4. Cookies vs Storage</a></li>
+    <li><a href="0005-tokens-and-cookies.html">5. Tokens &amp; Cookies</a></li>
+    <li><a href="0006-cookie-debugging.html">6. Cookie Debugging</a></li>
+    <li><a href="0007-react-httpOnly-patterns.html">7. React + HttpOnly</a></li>
+    <li><strong>8. Best Practices</strong></li>
+  </ul>
+  <h3 style="margin-top:1.5rem">In This Lesson</h3>
+  <ul>
+    <li><a href="#session-auth">Session Authentication</a></li>
+    <li><a href="#jwt-auth">Token Authentication (JWT)</a></li>
+    <li><a href="#security-checklist">Cookie Security Checklist</a></li>
+    <li><a href="#csrf">CSRF Protection</a></li>
+    <li><a href="#xss">XSS Prevention</a></li>
+    <li><a href="#cors">CORS with Cookies</a></li>
+    <li><a href="#performance">Performance Considerations</a></li>
+    <li><a href="#third-party">Third-Party Cookies</a></li>
+    <li><a href="#react-best">React-Specific Best Practices</a></li>
+    <li><a href="#server-code">Server Setup (Express)</a></li>
+    <li><a href="#client-code">Client Setup (React)</a></li>
+    <li><a href="#quiz">Check Yourself</a></li>
+    <li><a href="#quick-reference">Quick Reference</a></li>
+    <li><a href="#key-takeaways">Key Takeaways</a></li>
+  </ul>
+</nav>
+
+<main>
+  <h1>Best Practices &amp; Industry Standards</h1>
+  <p class="subtitle">Lesson 8 — How the industry actually uses cookies</p>
+
+  <section id="session-auth">
+    <h2>1. Session Authentication (Server-Side Sessions)</h2>
+    <p>
+      The most traditional authentication approach: the server stores session data and the cookie
+      holds only an opaque session ID. The server looks up the session on every request.
+    </p>
+
+    <h3>How it works</h3>
+    <ol style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li>User logs in with credentials.</li>
+      <li>Server creates a session object (stored in Redis, a database, or in-memory).</li>
+      <li>Server sends a cookie containing only the session ID.</li>
+      <li>On each subsequent request, the server uses that ID to look up the session data.</li>
+    </ol>
+
+    <h3>Session cookie attributes</h3>
+    <pre><code>Set-Cookie: sid=abc123def456; HttpOnly; Secure; SameSite=Lax; Path=/</code></pre>
+
+    <h3>Critical practices</h3>
+    <ul style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li><strong>Regenerate session ID after login</strong> — prevents session fixation attacks where an attacker pre-sets a session ID before the victim logs in.</li>
+      <li><strong>Idle timeout (15–30 min)</strong> — expire sessions that haven't been active. Essential for banking, healthcare, and admin panels.</li>
+      <li><strong>Absolute timeout (24 hours)</strong> — force re-authentication regardless of activity.</li>
+      <li><strong>Destroy session on logout</strong> — don't just clear the cookie; invalidate the session server-side.</li>
+    </ul>
+
+    <div class="callout callout-tip">
+      <strong>Session stores</strong>
+      <strong>Redis</strong> — fast, supports TTL, production standard.<br>
+      <strong>PostgreSQL / MySQL</strong> — durable, queryable, good for audit trails.<br>
+      <strong>In-memory</strong> — fine for small apps / development, but lost on restart.
+    </div>
+  </section>
+
+  <section id="jwt-auth">
+    <h2>2. Token Authentication (JWT)</h2>
+    <p>
+      JWTs encode user data directly in the token. The server verifies the signature instead of
+      looking up a session store. This is the dominant approach for SPAs and mobile backends.
+    </p>
+
+    <h3>Two-token pattern (industry standard)</h3>
+    <table style="width:100%; border-collapse:collapse; margin-bottom:1.2rem;">
+      <thead>
+        <tr>
+          <th style="border:1px solid #ddd; padding:8px; text-align:left;">Token</th>
+          <th style="border:1px solid #ddd; padding:8px; text-align:left;">Lifetime</th>
+          <th style="border:1px solid #ddd; padding:8px; text-align:left;">Cookie Attributes</th>
+          <th style="border:1px solid #ddd; padding:8px; text-align:left;">Purpose</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td style="border:1px solid #ddd; padding:8px;">Access token</td>
+          <td style="border:1px solid #ddd; padding:8px;">5–15 min</td>
+          <td style="border:1px solid #ddd; padding:8px;"><code>HttpOnly; Secure; SameSite=Lax</code></td>
+          <td style="border:1px solid #ddd; padding:8px;">Authenticates API requests</td>
+        </tr>
+        <tr>
+          <td style="border:1px solid #ddd; padding:8px;">Refresh token</td>
+          <td style="border:1px solid #ddd; padding:8px;">7–30 days</td>
+          <td style="border:1px solid #ddd; padding:8px;"><code>HttpOnly; Secure; SameSite=Strict; Path=/api/auth</code></td>
+          <td style="border:1px solid #ddd; padding:8px;">Obtains new access tokens</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>Rules the industry agrees on</h3>
+    <ul style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li><strong>Never store JWT in localStorage</strong> — accessible to any JS on the page, vulnerable to XSS. This is industry consensus.</li>
+      <li><strong>Token rotation on refresh</strong> — issue a new refresh token each time one is used. Limits the window if a token is stolen.</li>
+      <li><strong>Revocation strategy</strong> — maintain a token blacklist (e.g., store revoked JTI claims in Redis) for logout. Stateless doesn't mean you can't revoke.</li>
+    </ul>
+
+    <div class="callout callout-warning">
+      <strong>Common mistake</strong>
+      Storing JWTs in <code>localStorage</code> or <code>sessionStorage</code> is the most common security mistake in SPAs. Any XSS vulnerability exposes the token. HttpOnly cookies eliminate this entire attack vector.
+    </div>
+  </section>
+
+  <section id="security-checklist">
+    <h2>3. Cookie Security Checklist (Industry Standard)</h2>
+
+    <div style="border:1px solid #ddd; border-radius:8px; padding:1rem 1.5rem; margin-bottom:1.5rem; background: rgba(0,0,0,0.02);">
+      <h3 style="margin-top:0">The Checklist</h3>
+      <table style="width:100%; border-collapse:collapse;">
+        <thead>
+          <tr>
+            <th style="border:1px solid #ddd; padding:8px; text-align:left;">Attribute</th>
+            <th style="border:1px solid #ddd; padding:8px; text-align:left;">Rule</th>
+            <th style="border:1px solid #ddd; padding:8px; text-align:left;">Why</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="border:1px solid #ddd; padding:8px;"><code>HttpOnly</code></td>
+            <td style="border:1px solid #ddd; padding:8px;">Always for auth tokens</td>
+            <td style="border:1px solid #ddd; padding:8px;">Prevents JavaScript access (XSS defense)</td>
+          </tr>
+          <tr>
+            <td style="border:1px solid #ddd; padding:8px;"><code>Secure</code></td>
+            <td style="border:1px solid #ddd; padding:8px;">Always</td>
+            <td style="border:1px solid #ddd; padding:8px;">Cookie only sent over HTTPS</td>
+          </tr>
+          <tr>
+            <td style="border:1px solid #ddd; padding:8px;"><code>SameSite</code></td>
+            <td style="border:1px solid #ddd; padding:8px;"><code>Lax</code> (default) or <code>Strict</code></td>
+            <td style="border:1px solid #ddd; padding:8px;">CSRF defense; <code>Strict</code> for sensitive ops</td>
+          </tr>
+          <tr>
+            <td style="border:1px solid #ddd; padding:8px;"><code>Path</code></td>
+            <td style="border:1px solid #ddd; padding:8px;"><code>/</code> unless scoped</td>
+            <td style="border:1px solid #ddd; padding:8px;">Limits which requests carry the cookie</td>
+          </tr>
+          <tr>
+            <td style="border:1px solid #ddd; padding:8px;"><code>Max-Age</code></td>
+            <td style="border:1px solid #ddd; padding:8px;">Short for sessions (15–30 min)</td>
+            <td style="border:1px solid #ddd; padding:8px;">Limits exposure if cookie is stolen</td>
+          </tr>
+          <tr>
+            <td style="border:1px solid #ddd; padding:8px;">Value</td>
+            <td style="border:1px solid #ddd; padding:8px;">Opaque ID, not user data</td>
+            <td style="border:1px solid #ddd; padding:8px;">Never expose PII or secrets in cookies</td>
+          </tr>
+          <tr>
+            <td style="border:1px solid #ddd; padding:8px;"><code>__Host-</code> prefix</td>
+            <td style="border:1px solid #ddd; padding:8px;">Use when possible</td>
+            <td style="border:1px solid #ddd; padding:8px;">Enforces Secure, Path=/, and host-only</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout callout-note">
+      <strong>The <code>__Host-</code> prefix</strong>
+      If a cookie name starts with <code>__Host-</code>, the browser enforces: must be <code>Secure</code>, must have <code>Path=/</code>, and cannot have a <code>Domain</code> attribute. This prevents subdomain-based attacks. Example: <code>Set-Cookie: __Host-session=abc123; Secure; HttpOnly; SameSite=Lax</code>
+    </div>
+  </section>
+
+  <section id="csrf">
+    <h2>4. CSRF Protection</h2>
+    <p>
+      Cross-Site Request Forgery tricks a logged-in user's browser into making unwanted requests.
+      An attacker embeds a form or image on their site that submits to your bank's API — the browser
+      sends your cookies automatically, and the request appears legitimate.
+    </p>
+
+    <h3>Defense layers</h3>
+    <ul style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li><strong>SameSite cookies (primary defense)</strong> — <code>SameSite=Lax</code> prevents cookies from being sent on cross-site POST requests. <code>SameSite=Strict</code> blocks all cross-site cookie transmission.</li>
+      <li><strong>Double-submit cookie pattern</strong> — server sets a random value in a cookie AND requires it in a form field or header. An attacker can't read your cookies (due to SameSite or Same-Origin), so they can't submit the matching value.</li>
+      <li><strong>CSRF tokens</strong> — server generates a unique token per session, embeds it in forms. The server validates it on POST/PUT/DELETE. This is the traditional defense and still widely used.</li>
+    </ul>
+
+    <div class="callout callout-note">
+      <strong>GET requests must be safe</strong>
+      HTTP spec says GET should never cause side effects. If <code>GET /api/delete-account</code> exists, you've got a CSRF vulnerability that no SameSite cookie can fix (browser follows image/link navigations without restrictions).
+    </div>
+  </section>
+
+  <section id="xss">
+    <h2>5. XSS Prevention</h2>
+    <p>
+      Cross-Site Scripting is when an attacker injects malicious JavaScript into your page.
+      XSS can steal cookies, session tokens, and user data. HttpOnly cookies protect tokens
+      from XSS, but the best defense is preventing XSS entirely.
+    </p>
+
+    <h3>Defense layers</h3>
+    <ul style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li><strong>HttpOnly cookies</strong> — even if XSS succeeds, the attacker can't read the auth cookie via <code>document.cookie</code>.</li>
+      <li><strong>Content Security Policy (CSP)</strong> — HTTP header that restricts which scripts, styles, and sources the browser will load. Blocks inline scripts and eval.</li>
+      <li><strong>Input sanitization</strong> — validate and escape all user input on the server side.</li>
+      <li><strong>React's built-in protection</strong> — React auto-escapes content in JSX. <code>{userInput}</code> renders as text, not HTML.</li>
+      <li><strong>Avoid <code>dangerouslySetInnerHTML</code></strong> — this bypasses React's escaping. Only use it with content you fully control or have sanitized server-side.</li>
+    </ul>
+
+    <div class="callout callout-warning">
+      <strong>Why <code>dangerouslySetInnerHTML</code> is dangerous</strong>
+      It tells React to render raw HTML. If the HTML contains <code>&lt;script&gt;steal(document.cookie)&lt;/script&gt;</code>, it executes. The name literally tells you it's dangerous — React added the warning on purpose.
+    </div>
+  </section>
+
+  <section id="cors">
+    <h2>6. CORS with Cookies</h2>
+    <p>
+      Cross-Origin Resource Sharing controls whether a site can make requests to a different domain.
+      When cookies are involved, CORS becomes more restrictive.
+    </p>
+
+    <h3>Server requirements</h3>
+    <pre><code>// Express server
+app.use(cors({
+  origin: 'https://your-app.com',    // Must be exact — no '*'
+  credentials: true                    // Allow cookies
+}));
+
+// Response headers:
+// Access-Control-Allow-Origin: https://your-app.com
+// Access-Control-Allow-Credentials: true</code></pre>
+
+    <h3>Key rules</h3>
+    <ul style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li><code>Access-Control-Allow-Credentials: true</code> must be set on the server.</li>
+      <li><code>Access-Control-Allow-Origin</code> <strong>cannot be <code>*</code></strong> when credentials are allowed. You must specify the exact origin.</li>
+      <li>On the client, use <code>credentials: 'include'</code> in fetch or <code>withCredentials: true</code> in axios.</li>
+      <li>The browser sends cookies with cross-origin requests <strong>only if</strong> both sides approve it.</li>
+    </ul>
+
+    <pre><code>// Client fetch
+fetch('https://api.example.com/data', {
+  credentials: 'include'
+});
+
+// Client axios
+axios.get('https://api.example.com/data', {
+  withCredentials: true
+});</code></pre>
+  </section>
+
+  <section id="performance">
+    <h2>7. Performance Considerations</h2>
+    <p>
+      Cookies are attached to <strong>every HTTP request</strong> to matching domains. This includes
+      images, scripts, CSS, and API calls. Poorly managed cookies add significant overhead.
+    </p>
+
+    <ul style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li><strong>Keep cookies small</strong> — every byte in the cookie is transmitted with every request. A 4KB cookie on a page with 20 resources = 80KB of extra headers.</li>
+      <li><strong>Use <code>Path</code> to scope</strong> — a cookie with <code>Path=/api/auth</code> is only sent to <code>/api/auth/*</code> endpoints, not to static assets.</li>
+      <li><strong>Don't store large data</strong> — use localStorage, sessionStorage, or IndexedDB for anything beyond a few hundred bytes.</li>
+      <li><strong>Mobile impact</strong> — on slow connections, extra headers add latency to every request. Cookie overhead is real on 3G networks.</li>
+    </ul>
+
+    <div class="callout callout-tip">
+      <strong>Rule of thumb</strong>
+      If a cookie exceeds 1KB, reconsider what you're storing. Auth tokens and session IDs should be well under 500 bytes.
+    </div>
+  </section>
+
+  <section id="third-party">
+    <h2>8. Third-Party Cookies</h2>
+    <p>
+      Third-party cookies are set by a domain different from the one in the address bar. They've
+      been used for cross-site tracking, analytics, and embedded widgets. Browsers are phasing
+      them out for privacy.
+    </p>
+
+    <h3>Browser status</h3>
+    <ul style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li><strong>Safari</strong> — blocked since 2017 (ITP)</li>
+      <li><strong>Firefox</strong> — blocked by default (ETP)</li>
+      <li><strong>Chrome</strong> — phased out starting 2024 (Privacy Sandbox)</li>
+    </ul>
+
+    <h3>Alternatives</h3>
+    <ul style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li><strong>First-party cookies</strong> — set cookies on your own domain instead of a third-party script's domain.</li>
+      <li><strong>Partitioned cookies (CHIPS)</strong> — cookies partitioned by top-level site. Use <code>Partitioned; Path=/</code> attribute.</li>
+      <li><strong>Private State Tokens</strong> — Chrome's replacement for anti-fraud checks without cookies.</li>
+      <li><strong>Server-side analytics</strong> — track events on your own server instead of sending data to third-party domains.</li>
+    </ul>
+
+    <div class="callout callout-note">
+      <strong>What this means for your apps</strong>
+      Don't rely on third-party cookies for authentication or essential functionality. If you embed a payment widget or social login from another domain, that vendor needs to support first-party alternatives.
+    </div>
+  </section>
+
+  <section id="react-best">
+    <h2>9. React-Specific Best Practices</h2>
+    <p>
+      Modern React SPAs with a separate backend follow these patterns:
+    </p>
+
+    <ul style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li><strong>Axios instance with <code>withCredentials: true</code></strong> — configure it once, not on every request.</li>
+      <li><strong>401 interceptor</strong> — catch 401 responses, silently attempt a token refresh, then retry the original request.</li>
+      <li><strong>No tokens in React state that persists to localStorage</strong> — use in-memory state or React context. Refresh on page load from the HttpOnly cookie.</li>
+      <li><strong>React Router loaders/actions</strong> — use them for auth checks instead of useEffect boilerplate. They run before rendering.</li>
+      <li><strong>Cookie-based CSRF tokens in forms</strong> — read the CSRF cookie and include it in form submissions or custom headers.</li>
+    </ul>
+  </section>
+
+  <section id="server-code">
+    <h2>Server Setup (Express)</h2>
+    <p>A production-ready Express setup with session and JWT support:</p>
+
+    <pre><code>const express = require('express');
+const cors = require('cors');
+const crypto = require('crypto');
+
+const app = express();
+
+// CORS — must match your frontend origin exactly
+app.use(cors({
+  origin: 'https://your-app.com',
+  credentials: true
+}));
+
+app.use(express.json());
+
+// --- Session-based auth (for reference) ---
+const sessions = new Map(); // Use Redis in production
+
+app.post('/api/login', (req, res) => {
+  const { email, password } = req.body;
+
+  // Validate credentials...
+  const user = authenticateUser(email, password);
+  if (!user) return res.status(401).json({ error: 'Invalid credentials' });
+
+  // Regenerate session ID to prevent session fixation
+  const sessionId = crypto.randomUUID();
+  sessions.set(sessionId, {
+    userId: user.id,
+    createdAt: Date.now(),
+    lastActivity: Date.now()
+  });
+
+  res.cookie('sid', sessionId, {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 1800000  // 30 min
+  });
+
+  res.json({ user: { id: user.id, name: user.name } });
+});
+
+// --- JWT-based auth (production pattern) ---
+const ACCESS_SECRET = process.env.ACCESS_SECRET;
+const REFRESH_SECRET = process.env.REFRESH_SECRET;
+
+app.post('/api/jwt/login', (req, res) => {
+  const user = authenticateUser(req.body.email, req.body.password);
+  if (!user) return res.status(401).json({ error: 'Invalid credentials' });
+
+  const accessToken = signJwt({ sub: user.id }, ACCESS_SECRET, '10m');
+  const refreshToken = signJwt({ sub: user.id }, REFRESH_SECRET, '7d');
+
+  res.cookie('access_token', accessToken, {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 600000  // 10 min
+  });
+
+  res.cookie('refresh_token', refreshToken, {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'strict',
+    path: '/api/auth',  // Scoped — only sent to auth endpoints
+    maxAge: 604800000   // 7 days
+  });
+
+  res.json({ user: { id: user.id, name: user.name } });
+});
+
+app.post('/api/auth/refresh', (req, res) => {
+  const token = req.cookies.refresh_token;
+  if (!token) return res.status(401).json({ error: 'No refresh token' });
+
+  const payload = verifyJwt(token, REFRESH_SECRET);
+  if (!payload) return res.status(401).json({ error: 'Invalid refresh token' });
+
+  // Token rotation — issue new refresh token
+  const newRefresh = signJwt({ sub: payload.sub }, REFRESH_SECRET, '7d');
+  const newAccess = signJwt({ sub: payload.sub }, ACCESS_SECRET, '10m');
+
+  res.cookie('refresh_token', newRefresh, {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'strict',
+    path: '/api/auth',
+    maxAge: 604800000
+  });
+
+  res.cookie('access_token', newAccess, {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: 600000
+  });
+
+  res.json({ ok: true });
+});
+
+app.post('/api/logout', (req, res) => {
+  res.clearCookie('access_token', { path: '/' });
+  res.clearCookie('refresh_token', { path: '/api/auth' });
+  res.json({ ok: true });
+});</code></pre>
+  </section>
+
+  <section id="client-code">
+    <h2>Client Setup (React + Axios)</h2>
+
+    <pre><code>import axios from 'axios';
+
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL,
+  withCredentials: true,       // Send cookies with every request
+  headers: { 'Content-Type': 'application/json' }
+});
+
+// 401 interceptor — silent refresh flow
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const originalRequest = error.config;
+
+    if (error.response?.status === 401 && !originalRequest._retry) {
+      originalRequest._retry = true;
+
+      try {
+        await api.post('/api/auth/refresh');
+        return api(originalRequest);   // Retry original request
+      } catch {
+        // Refresh failed — redirect to login
+        window.location.href = '/login';
+        return Promise.reject(error);
+      }
+    }
+
+    return Promise.reject(error);
+  }
+);
+
+// Usage in components
+function Dashboard() {
+  const [user, setUser] = React.useState(null);
+
+  React.useEffect(() => {
+    api.get('/api/me')
+      .then(res => setUser(res.data.user))
+      .catch(() => {/* 401 interceptor handles redirect */});
+  }, []);
+
+  // ... render with user data
+}
+
+// CSRF token helper (double-submit pattern)
+function getCsrfToken() {
+  const match = document.cookie.match(/csrf_token=([^;]+)/);
+  return match ? match[1] : '';
+}
+
+// Use in state-changing requests
+async function deleteItem(id) {
+  await api.delete(`/api/items/${id}`, {
+    headers: { 'X-CSRF-Token': getCsrfToken() }
+  });
+}</code></pre>
+  </section>
+
+  <section id="quiz">
+    <h2>Check Yourself</h2>
+
+    <div class="quiz" id="quiz1">
+      <h4>Quiz 1</h4>
+      <p>An attacker manages to inject a script tag into your page via a comment field. Which of the following would <strong>NOT</strong> protect the user's auth token?</p>
+      <ul class="quiz-options">
+        <li data-correct="false">HttpOnly cookie</li>
+        <li data-correct="false">Content Security Policy (CSP)</li>
+        <li data-correct="true">Storing the token in localStorage</li>
+        <li data-correct="false">React's auto-escaping of JSX</li>
+      </ul>
+      <div class="quiz-feedback"></div>
+    </div>
+
+    <div class="quiz" id="quiz2">
+      <h4>Quiz 2</h4>
+      <p>Your frontend is at <code>https://app.example.com</code> and your API is at <code>https://api.example.com</code>. You want to send cookies with cross-origin API requests. Which CORS configuration is correct?</p>
+      <ul class="quiz-options">
+        <li data-correct="false"><code>Access-Control-Allow-Origin: *</code> + <code>Allow-Credentials: true</code></li>
+        <li data-correct="true"><code>Access-Control-Allow-Origin: https://app.example.com</code> + <code>Allow-Credentials: true</code></li>
+        <li data-correct="false"><code>Access-Control-Allow-Origin: https://app.example.com</code> + <code>Allow-Credentials: false</code></li>
+        <li data-correct="false"><code>Access-Control-Allow-Origin: https://api.example.com</code> + <code>Allow-Credentials: true</code></li>
+      </ul>
+      <div class="quiz-feedback"></div>
+    </div>
+
+    <div class="quiz" id="quiz3">
+      <h4>Quiz 3</h4>
+      <p>You implement a JWT auth flow with access and refresh tokens. Why should you rotate (re-issue) the refresh token each time it's used?</p>
+      <ul class="quiz-options">
+        <li data-correct="false">To reduce the size of the token</li>
+        <li data-correct="true">To limit the window of exposure if a refresh token is stolen</li>
+        <li data-correct="false">Because refresh tokens expire after one use by the JWT spec</li>
+        <li data-correct="false">To prevent the user from logging out</li>
+      </ul>
+      <div class="quiz-feedback"></div>
+    </div>
+  </section>
+
+  <section id="quick-reference">
+    <h2>Quick Reference</h2>
+
+    <div style="border:1px solid #ddd; border-radius:8px; padding:1rem 1.5rem; margin-bottom:1.5rem; background: rgba(0,0,0,0.02);">
+      <h3 style="margin-top:0">Cookie Security Checklist</h3>
+      <ul style="margin-left:1.5rem; list-style:none; padding:0;">
+        <li>✅ <code>HttpOnly</code> on all auth cookies</li>
+        <li>✅ <code>Secure</code> on all cookies (even in staging)</li>
+        <li>✅ <code>SameSite=Lax</code> (minimum) or <code>SameSite=Strict</code> for sensitive ops</li>
+        <li>✅ <code>Path=/</code> unless scoped to a specific route</li>
+        <li>✅ Short <code>Max-Age</code> for session cookies (15–30 min)</li>
+        <li>✅ Opaque session IDs — never store PII or secrets in cookie values</li>
+        <li>✅ <code>__Host-</code> prefix for session cookies when possible</li>
+        <li>✅ Regenerate session ID after login</li>
+        <li>✅ Destroy sessions server-side on logout</li>
+        <li>✅ CSRF protection (SameSite + tokens for state-changing requests)</li>
+        <li>✅ CSP headers to prevent XSS</li>
+        <li>✅ Never store JWT in localStorage</li>
+        <li>✅ Rotate refresh tokens on each use</li>
+        <li>✅ Keep cookies under 1KB</li>
+        <li>✅ Use <code>Path</code> to limit which requests carry the cookie</li>
+        <li>✅ Plan for the end of third-party cookies</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="key-takeaways">
+    <h2>Key Takeaways</h2>
+    <ul style="margin-left:1.5rem;">
+      <li>Session auth = server stores data, cookie holds ID. JWT = data in the token, server verifies signature.</li>
+      <li>Never store JWT in <code>localStorage</code> — use HttpOnly cookies. This is industry consensus.</li>
+      <li>Every auth cookie needs <code>HttpOnly</code>, <code>Secure</code>, and <code>SameSite</code>.</li>
+      <li>CSRF is defended by SameSite cookies + CSRF tokens on state-changing requests.</li>
+      <li>XSS is defended by CSP headers, input sanitization, and React's auto-escaping.</li>
+      <li>CORS with cookies requires exact origin (no <code>*</code>) and <code>credentials: 'include'</code>.</li>
+      <li>Keep cookies small — they travel with every request. Under 1KB is the target.</li>
+      <li>Third-party cookies are dying — build with first-party alternatives.</li>
+      <li>Rotate refresh tokens and regenerate session IDs after login.</li>
+    </ul>
+  </section>
+
+  <div class="read-more">
+    <strong>Primary sources:</strong>
+    <a href="https://cheatsheetseries.owasp.org/cheatsheets/Cookie-Based_Session_Management_Cheat_Sheet.html" target="_blank">OWASP: Cookie-Based Session Management</a> ·
+    <a href="https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html" target="_blank">OWASP: CSRF Prevention</a> ·
+    <a href="https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html" target="_blank">OWASP: XSS Prevention</a> ·
+    <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies" target="_blank">MDN: Using HTTP cookies</a>
+  </div>
+
+  <div class="callout callout-tip">
+    <strong>Questions?</strong>
+    Ask your teacher anything about this lesson. This is the final lesson — you now have a complete picture of how cookies work in modern web development.
+  </div>
+
+  <div class="nav-links">
+    <a href="0007-react-httpOnly-patterns.html">← Previous: React + HttpOnly</a>
+    <span></span>
+  </div>
+
+  <div class="footer">
+    Cookie Learning Workspace · Lesson 8 of 8
+  </div>
+
+  <section style="margin-top:2rem; padding-top:1.5rem; border-top:1px solid #ddd;">
+    <h2>All Lessons</h2>
+    <ol style="margin-left:1.5rem;">
+      <li><a href="0001-what-cookies-are.html">What Cookies Are</a></li>
+      <li><a href="0002-cookie-attributes.html">Cookie Attributes</a></li>
+      <li><a href="0003-cookie-security-attributes.html">Security Attributes</a></li>
+      <li><a href="0004-cookies-vs-storage.html">Cookies vs Storage</a></li>
+      <li><a href="0005-tokens-and-cookies.html">Tokens &amp; Cookies</a></li>
+      <li><a href="0006-cookie-debugging.html">Cookie Debugging</a></li>
+      <li><a href="0007-react-httpOnly-patterns.html">React + HttpOnly</a></li>
+      <li><strong>Best Practices &amp; Industry Standards</strong></li>
+    </ol>
+  </section>
+</main>
+
+<script>
+(function() {
+  const toggle = document.getElementById('themeToggle');
+  const saved = localStorage.getItem('theme');
+  if (saved === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  toggle.addEventListener('click', () => {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    document.documentElement.setAttribute('data-theme', isDark ? '' : 'dark');
+    localStorage.setItem('theme', isDark ? 'light' : 'dark');
+  });
+})();
+
+document.querySelectorAll('.quiz').forEach(quiz => {
+  const options = quiz.querySelectorAll('.quiz-options li');
+  const feedback = quiz.querySelector('.quiz-feedback');
+
+  options.forEach(option => {
+    option.addEventListener('click', () => {
+      options.forEach(o => {
+        o.classList.add('disabled');
+        if (o.dataset.correct === 'true') o.classList.add('correct');
+      });
+
+      if (option.dataset.correct === 'true') {
+        feedback.className = 'quiz-feedback show correct';
+      } else {
+        option.classList.add('incorrect');
+        feedback.className = 'quiz-feedback show incorrect';
+      }
+
+      if (quiz.id === 'quiz1') {
+        feedback.textContent = option.dataset.correct === 'true'
+          ? 'Correct! Storing tokens in localStorage exposes them to any XSS attack. HttpOnly cookies, CSP, and React\'s auto-escaping all help — but localStorage is a direct vulnerability.'
+          : 'Not quite. Storing the token in localStorage is the vulnerable choice — it gives XSS attacks direct access to the auth token.';
+      } else if (quiz.id === 'quiz2') {
+        feedback.textContent = option.dataset.correct === 'true'
+          ? 'Correct! The origin must match the frontend exactly, and credentials must be allowed. A wildcard origin cannot be used with credentials.'
+          : 'Not quite. You need the exact frontend origin (https://app.example.com) and Allow-Credentials: true. A wildcard * origin is not permitted with credentials.';
+      } else if (quiz.id === 'quiz3') {
+        feedback.textContent = option.dataset.correct === 'true'
+          ? 'Correct! If a refresh token is stolen, rotation means it only works once — the attacker\'s copy becomes invalid after the legitimate user refreshes.'
+          : 'Not quite. Token rotation limits the damage window: a stolen refresh token only works until the next legitimate use, then it\'s invalid.';
+      }
+    });
+  });
+});
+</script>
+
+</body>
+</html>

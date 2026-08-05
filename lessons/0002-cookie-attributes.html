@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson 2: Cookie Attributes</title>
+  <link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+
+<button class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode">🌓</button>
+
+<nav class="sidebar">
+  <h3>Lessons</h3>
+  <ul>
+    <li><a href="0001-what-cookies-are.html">1. What Cookies Are</a></li>
+    <li><strong>2. Cookie Attributes</strong></li>
+    <li><a href="0003-cookie-security-attributes.html">3. Security Attributes</a></li>
+    <li><a href="0004-cookies-vs-storage.html">4. Cookies vs Storage</a></li>
+    <li><a href="0005-tokens-and-cookies.html">5. Tokens &amp; Cookies</a></li>
+    <li><a href="0006-cookie-debugging.html">6. Cookie Debugging</a></li>
+    <li><a href="0007-react-httpOnly-patterns.html">7. React + HttpOnly</a></li>
+    <li><a href="0008-best-practices.html">8. Best Practices</a></li>
+  </ul>
+  <h3 style="margin-top:1.5rem">In This Lesson</h3>
+  <ul>
+    <li><a href="#domain">Domain</a></li>
+    <li><a href="#path">Path</a></li>
+    <li><a href="#expires-max-age">Expires / Max-Age</a></li>
+    <li><a href="#session-vs-permanent">Session vs Permanent</a></li>
+    <li><a href="#quiz">Check Yourself</a></li>
+    <li><a href="#key-takeaways">Key Takeaways</a></li>
+  </ul>
+</nav>
+
+<main>
+  <h1>Cookie Attributes</h1>
+  <p class="subtitle">Lesson 2 — Controlling when, where, and how long cookies live</p>
+
+  <section id="domain">
+    <h2>Domain</h2>
+    <p>
+      The <code>Domain</code> attribute controls <strong>which domains</strong> receive the cookie.
+      Without it, the cookie is only sent to the exact host that set it.
+    </p>
+
+    <h3>How it works</h3>
+    <ul style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li><strong>If omitted:</strong> the cookie only goes to the exact host that set it.</li>
+      <li><strong>If set to <code>example.com</code>:</strong> both <code>example.com</code> and <em>all subdomains</em> (<code>www.example.com</code>, <code>api.example.com</code>, etc.) receive the cookie.</li>
+      <li><strong>Server restriction:</strong> a server can only set <code>Domain</code> to its own domain or a parent — not arbitrary third-party domains.</li>
+    </ul>
+
+    <p>Example:</p>
+<pre><code>Set-Cookie: session=abc; Domain=example.com</code></pre>
+
+    <p>
+      This cookie will be sent with every request to <code>example.com</code>,
+      <code>www.example.com</code>, <code>shop.example.com</code>, and so on.
+    </p>
+
+    <div class="callout callout-note">
+      <strong>Key insight</strong>
+      If a server on <code>shop.example.com</code> sets a cookie <em>without</em> the Domain attribute,
+      the cookie only applies to <code>shop.example.com</code> — not to <code>example.com</code> or other subdomains.
+    </div>
+  </section>
+
+  <section id="path">
+    <h2>Path</h2>
+    <p>
+      The <code>Path</code> attribute controls <strong>which URLs under the domain</strong> receive the cookie.
+      It narrows the scope further than Domain.
+    </p>
+
+    <h3>How it works</h3>
+    <ul style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li><strong><code>Path=/</code></strong> (default) — matches every URL on the domain.</li>
+      <li><strong><code>Path=/admin</code></strong> — only requests to <code>/admin</code> and <code>/admin/*</code> include the cookie.</li>
+      <li>Path matching is prefix-based: <code>/api</code> matches <code>/api</code>, <code>/api/users</code>, <code>/api/v2/data</code>.</li>
+    </ul>
+
+    <p>Example:</p>
+<pre><code>Set-Cookie: token=xyz; Path=/api</code></pre>
+
+    <p>
+      This cookie is sent with requests to <code>/api</code>, <code>/api/users</code>,
+      <code>/api/v2</code>, etc. — but <em>not</em> with requests to <code>/</code> or <code>/about</code>.
+    </p>
+  </section>
+
+  <section id="expires-max-age">
+    <h2>Expires / Max-Age</h2>
+    <p>
+      These attributes control <strong>how long a cookie lives</strong>. Without either, the cookie is
+      a <em>session cookie</em> and disappears when the browser closes.
+    </p>
+
+    <h3>Session cookies</h3>
+    <p>
+      If neither <code>Expires</code> nor <code>Max-Age</code> is set, the browser treats the cookie as
+      a <strong>session cookie</strong>. It's deleted when you close the browser.
+    </p>
+
+    <h3>Permanent cookies</h3>
+    <p>
+      Set one of these to keep the cookie across browser restarts:
+    </p>
+
+    <p><strong><code>Expires</code></strong> — an absolute date and time:</p>
+<pre><code>Set-Cookie: remember=1; Expires=Thu, 31 Dec 2025 23:59:59 GMT</code></pre>
+
+    <p><strong><code>Max-Age</code></strong> — relative time in seconds (takes precedence over <code>Expires</code>):</p>
+<pre><code>Set-Cookie: remember=1; Max-Age=2592000</code></pre>
+    <p style="margin-left:1.5rem;">(That's 30 days: <code>2592000 = 30 × 24 × 60 × 60</code> seconds.)</p>
+
+    <h3>Deleting a cookie</h3>
+    <p>To delete a cookie, set <code>Max-Age=0</code> or set <code>Expires</code> to a date in the past:</p>
+<pre><code>Set-Cookie: remember=1; Max-Age=0</code></pre>
+<pre><code>Set-Cookie: remember=1; Expires=Thu, 01 Jan 1970 00:00:00 GMT</code></pre>
+  </section>
+
+  <section id="session-vs-permanent">
+    <h2>Session vs Permanent Cookies</h2>
+    <p>
+      Understanding the lifecycle difference is critical for choosing the right approach.
+    </p>
+
+    <div class="diagram">
+      <svg viewBox="0 0 600 320" xmlns="http://www.w3.org/2000/svg" style="max-width:500px">
+        <!-- Session cookie timeline -->
+        <text x="30" y="30" font-family="sans-serif" font-size="13" font-weight="600" fill="#2c3e50">Session Cookie</text>
+        <line x1="30" y1="55" x2="270" y2="55" stroke="#3498db" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="30" cy="55" r="5" fill="#3498db"/>
+        <circle cx="270" cy="55" r="5" fill="#e74c3c" stroke="#e74c3c" stroke-width="2"/>
+        <text x="30" y="78" font-family="sans-serif" font-size="10" fill="#777">Created</text>
+        <text x="230" y="78" font-family="sans-serif" font-size="10" fill="#e74c3c">Browser closes</text>
+        <text x="150" y="50" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#3498db">Alive (session only)</text>
+        <text x="270" y="78" font-family="sans-serif" font-size="10" fill="#e74c3c">Deleted</text>
+
+        <!-- Permanent cookie timeline -->
+        <text x="30" y="130" font-family="sans-serif" font-size="13" font-weight="600" fill="#2c3e50">Permanent Cookie</text>
+        <line x1="30" y1="155" x2="560" y2="155" stroke="#27ae60" stroke-width="2" stroke-linecap="round"/>
+        <circle cx="30" cy="155" r="5" fill="#27ae60"/>
+        <circle cx="560" cy="155" r="5" fill="#e74c3c" stroke="#e74c3c" stroke-width="2"/>
+        <text x="30" y="178" font-family="sans-serif" font-size="10" fill="#777">Created</text>
+        <text x="560" y="178" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#e74c3c">Expires (date or Max-Age)</text>
+        <text x="170" y="148" font-family="sans-serif" font-size="10" fill="#27ae60">Survives browser restarts</text>
+        <text x="560" y="178" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#e74c3c">Deleted</text>
+
+        <!-- Browser restart markers -->
+        <line x1="150" y1="45" x2="150" y2="65" stroke="#e74c3c" stroke-width="1" stroke-dasharray="3"/>
+        <line x1="340" y1="145" x2="340" y2="165" stroke="#999" stroke-width="1" stroke-dasharray="3"/>
+        <line x1="440" y1="145" x2="440" y2="165" stroke="#999" stroke-width="1" stroke-dasharray="3"/>
+
+        <!-- Restart labels -->
+        <text x="150" y="96" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#e74c3c">⚠ Session ends</text>
+        <text x="340" y="196" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#999">Browser restarts — cookie persists</text>
+        <text x="440" y="196" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#999">Another restart — still alive</text>
+
+        <!-- Key difference -->
+        <rect x="30" y="230" width="540" height="70" rx="8" fill="#f8f9fa" stroke="#ddd" stroke-width="1"/>
+        <text x="40" y="252" font-family="sans-serif" font-size="11" font-weight="600" fill="#2c3e50">Key Difference</text>
+        <text x="40" y="272" font-family="sans-serif" font-size="11" fill="#555">Session: No explicit expiry → deleted when browser closes</text>
+        <text x="40" y="290" font-family="sans-serif" font-size="11" fill="#555">Permanent: Explicit Expires/Max-Age → kept until the specified time</text>
+      </svg>
+    </div>
+
+    <div class="callout callout-tip">
+      <strong>Caveat</strong>
+      Session cookies <em>may</em> survive a browser close if the browser has a "session restore" or "continue where you left off" feature.
+      Don't rely on browser close as a guaranteed expiration mechanism for sensitive data.
+    </div>
+  </section>
+
+  <section id="quiz">
+    <h2>Check Yourself</h2>
+
+    <div class="quiz" id="quiz1">
+      <h4>Quiz 1</h4>
+      <p>A server sets <code>Set-Cookie: user=alice; Domain=example.com</code>. Which requests will include this cookie?</p>
+      <ul class="quiz-options">
+        <li data-correct="false">Only <code>example.com</code></li>
+        <li data-correct="true">Both <code>example.com</code> and all subdomains (e.g. <code>api.example.com</code>)</li>
+        <li data-correct="false">All websites on the internet</li>
+        <li data-correct="false">Only <code>www.example.com</code></li>
+      </ul>
+      <div class="quiz-feedback"></div>
+    </div>
+
+    <div class="quiz" id="quiz2">
+      <h4>Quiz 2</h4>
+      <p>What happens to a cookie that has <strong>no</strong> <code>Expires</code> or <code>Max-Age</code> attribute?</p>
+      <ul class="quiz-options">
+        <li data-correct="false">It lives forever</li>
+        <li data-correct="false">It expires after 1 hour</li>
+        <li data-correct="true">It is deleted when the browser closes (session cookie)</li>
+        <li data-correct="false">It is sent only once and then deleted</li>
+      </ul>
+      <div class="quiz-feedback"></div>
+    </div>
+
+    <div class="quiz" id="quiz3">
+      <h4>Quiz 3</h4>
+      <p>A cookie is set with <code>Path=/api</code>. Which URL will <strong>not</strong> include this cookie?</p>
+      <ul class="quiz-options">
+        <li data-correct="false"><code>/api/users</code></li>
+        <li data-correct="true"><code>/about</code></li>
+        <li data-correct="false"><code>/api/v2/data</code></li>
+        <li data-correct="false"><code>/api</code></li>
+      </ul>
+      <div class="quiz-feedback"></div>
+    </div>
+  </section>
+
+  <section id="key-takeaways">
+    <h2>Key Takeaways</h2>
+    <ul style="margin-left:1.5rem;">
+      <li><strong>Domain</strong> controls which hostnames receive the cookie. Omit it for same-host only.</li>
+      <li><strong>Path</strong> controls which URLs under the domain receive the cookie. Use it to restrict scope.</li>
+      <li><strong>Expires / Max-Age</strong> control lifetime. No expiry = session cookie (deleted on browser close).</li>
+      <li><code>Max-Age</code> takes precedence over <code>Expires</code> when both are set.</li>
+      <li>Set <code>Max-Age=0</code> or <code>Expires</code> to a past date to delete a cookie.</li>
+      <li>Session cookies may survive browser close if the browser restores sessions — treat sensitive data with care.</li>
+    </ul>
+  </section>
+
+  <div class="read-more">
+    <strong>Primary source:</strong> <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie" target="_blank">MDN: Set-Cookie</a> — the definitive reference for all cookie attributes.
+  </div>
+
+  <div class="callout callout-tip">
+    <strong>Questions?</strong>
+    Ask your teacher anything about this lesson. Cookie attributes are how you control scope and lifetime — mastering them is essential for secure, well-scoped cookies.
+  </div>
+
+  <div class="nav-links">
+    <a href="0001-what-cookies-are.html">← Previous: What Cookies Are</a>
+    <a href="0003-cookie-security-attributes.html">Next: Security Attributes →</a>
+  </div>
+
+  <div class="footer">
+    Cookie Learning Workspace · Lesson 2 of ?
+  </div>
+</main>
+
+<script>
+(function() {
+  const toggle = document.getElementById('themeToggle');
+  const saved = localStorage.getItem('theme');
+  if (saved === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  toggle.addEventListener('click', () => {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    document.documentElement.setAttribute('data-theme', isDark ? '' : 'dark');
+    localStorage.setItem('theme', isDark ? 'light' : 'dark');
+  });
+})();
+
+document.querySelectorAll('.quiz').forEach(quiz => {
+  const options = quiz.querySelectorAll('.quiz-options li');
+  const feedback = quiz.querySelector('.quiz-feedback');
+
+  options.forEach(option => {
+    option.addEventListener('click', () => {
+      options.forEach(o => {
+        o.classList.add('disabled');
+        if (o.dataset.correct === 'true') o.classList.add('correct');
+      });
+
+      if (option.dataset.correct === 'true') {
+        feedback.textContent = 'Correct!';
+        feedback.className = 'quiz-feedback show correct';
+      } else {
+        option.classList.add('incorrect');
+        feedback.textContent = 'Not quite. The correct answer is highlighted in green.';
+        feedback.className = 'quiz-feedback show incorrect';
+      }
+
+      if (quiz.id === 'quiz1') {
+        feedback.textContent = option.dataset.correct === 'true'
+          ? 'Correct! Setting Domain to example.com makes the cookie available to example.com and all its subdomains.'
+          : 'Not quite. Domain=example.com means the cookie is sent to example.com and all subdomains.';
+      } else if (quiz.id === 'quiz2') {
+        feedback.textContent = option.dataset.correct === 'true'
+          ? 'Correct! Without Expires or Max-Age, it\'s a session cookie — deleted when the browser closes.'
+          : 'Not quite. A cookie with no Expires or Max-Age is a session cookie, deleted when the browser closes.';
+      } else if (quiz.id === 'quiz3') {
+        feedback.textContent = option.dataset.correct === 'true'
+          ? 'Correct! Path=/api only matches /api and paths under it — /about doesn\'t match.'
+          : 'Not quite. Path=/api matches /api and sub-paths like /api/users, but not /about.';
+      }
+    });
+  });
+});
+</script>
+
+</body>
+</html>

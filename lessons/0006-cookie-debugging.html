@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson 6: Cookie Debugging</title>
+  <link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+
+<button class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode">🌓</button>
+
+<nav class="sidebar">
+  <h3>Lessons</h3>
+  <ul>
+    <li><a href="0001-what-cookies-are.html">1. What Cookies Are</a></li>
+    <li><a href="0002-cookie-attributes.html">2. Cookie Attributes</a></li>
+    <li><a href="0003-cookie-security-attributes.html">3. Security Attributes</a></li>
+    <li><a href="0004-cookies-vs-storage.html">4. Cookies vs Storage</a></li>
+    <li><a href="0005-tokens-and-cookies.html">5. Tokens &amp; Cookies</a></li>
+    <li><strong>6. Cookie Debugging</strong></li>
+    <li><a href="0007-react-httpOnly-patterns.html">7. React + HttpOnly</a></li>
+    <li><a href="0008-best-practices.html">8. Best Practices</a></li>
+  </ul>
+  <h3 style="margin-top:1.5rem">In This Lesson</h3>
+  <ul>
+    <li><a href="#chrome-application">Chrome DevTools — Application Tab</a></li>
+    <li><a href="#chrome-network">Chrome DevTools — Network Tab</a></li>
+    <li><a href="#firefox">Firefox DevTools</a></li>
+    <li><a href="#pitfalls">Common Pitfalls</a></li>
+    <li><a href="#react-tips">React Debugging Tips</a></li>
+    <li><a href="#react-axios">React + Axios Setup</a></li>
+    <li><a href="#debugging-checklist">Debugging Checklist</a></li>
+    <li><a href="#quiz">Check Yourself</a></li>
+    <li><a href="#key-takeaways">Key Takeaways</a></li>
+  </ul>
+</nav>
+
+<main>
+  <h1>Cookie Debugging</h1>
+  <p class="subtitle">Lesson 6 — DevTools, common pitfalls, and troubleshooting</p>
+
+  <section id="chrome-application">
+    <h2>Chrome DevTools — Application Tab</h2>
+    <p>
+      The <strong>Application</strong> tab is your primary view into the browser's cookie storage. It shows every cookie stored for the current domain.
+    </p>
+
+    <p><strong>How to open it:</strong></p>
+    <ol style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li>Open DevTools (<kbd>F12</kbd> or <kbd>Ctrl+Shift+I</kbd> / <kbd>Cmd+Option+I</kbd>).</li>
+      <li>Click the <strong>Application</strong> tab.</li>
+      <li>In the left panel, expand <strong>Storage</strong> → <strong>Cookies</strong>.</li>
+      <li>Click on your domain to see its cookies.</li>
+    </ol>
+
+    <p>You'll see a table with these columns:</p>
+
+    <div class="diagram">
+      <table style="width:100%; border-collapse:collapse; font-size:0.9rem;">
+        <thead>
+          <tr style="border-bottom:2px solid #ddd;">
+            <th style="text-align:left; padding:8px;">Column</th>
+            <th style="text-align:left; padding:8px;">What It Shows</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style="border-bottom:1px solid #eee;"><td style="padding:8px;"><code>Name</code></td><td style="padding:8px;">Cookie name</td></tr>
+          <tr style="border-bottom:1px solid #eee;"><td style="padding:8px;"><code>Value</code></td><td style="padding:8px;">Cookie value</td></tr>
+          <tr style="border-bottom:1px solid #eee;"><td style="padding:8px;"><code>Domain</code></td><td style="padding:8px;">Which domain the cookie belongs to</td></tr>
+          <tr style="border-bottom:1px solid #eee;"><td style="padding:8px;"><code>Path</code></td><td style="padding:8px;">URL path prefix for the cookie</td></tr>
+          <tr style="border-bottom:1px solid #eee;"><td style="padding:8px;"><code>Expires</code></td><td style="padding:8px;">When the cookie expires (or "Session" if it's a session cookie)</td></tr>
+          <tr style="border-bottom:1px solid #eee;"><td style="padding:8px;"><code>Size</code></td><td style="padding:8px;">Size in bytes</td></tr>
+          <tr style="border-bottom:1px solid #eee;"><td style="padding:8px;"><code>HttpOnly</code></td><td style="padding:8px;">✓ if the cookie is inaccessible to JavaScript</td></tr>
+          <tr style="border-bottom:1px solid #eee;"><td style="padding:8px;"><code>Secure</code></td><td style="padding:8px;">✓ if the cookie only sends over HTTPS</td></tr>
+          <tr><td style="padding:8px;"><code>SameSite</code></td><td style="padding:8px;">Strict, Lax, or None</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout callout-tip">
+      <strong>Pro tip</strong>
+      You can double-click any cookie in the Application tab to <strong>edit</strong> its value, domain, path, or attributes.
+      You can also right-click to <strong>delete</strong> individual cookies, or click the 🚫 icon to clear all cookies for a domain.
+    </div>
+
+    <div class="callout callout-note">
+      <strong>Annotated view</strong>
+      Imagine the Application tab open with two cookies: <code>session_id</code> (HttpOnly, Secure, SameSite=Strict) and <code>theme</code> (No HttpNo, No Secure, SameSite=Lax). The session cookie will show ✓ for HttpOnly and Secure, while theme will show empty cells for those columns. Session cookies show "Session" in the Expires column — they disappear when the browser closes.
+    </div>
+  </section>
+
+  <section id="chrome-network">
+    <h2>Chrome DevTools — Network Tab</h2>
+    <p>
+      The <strong>Network</strong> tab shows you exactly what headers are being sent and received. This is where you confirm whether cookies are actually traveling over the wire.
+    </p>
+
+    <p><strong>What to look for:</strong></p>
+    <ul style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li><strong>Request Headers</strong> → Look for <code>Cookie: session_id=abc123; theme=blue</code>. This is what the browser sends.</li>
+      <li><strong>Response Headers</strong> → Look for <code>Set-Cookie: new_cookie=value; ...</code>. This is what the server sets.</li>
+    </ul>
+
+    <p><strong>Steps:</strong></p>
+    <ol style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li>Open the Network tab and reload the page.</li>
+      <li>Click on a request (e.g. your API call or page load).</li>
+      <li>Expand <strong>Headers</strong> on the right panel.</li>
+      <li>Scroll down to <strong>Request Headers</strong> to find <code>Cookie</code>.</li>
+      <li>Scroll down to <strong>Response Headers</strong> to find <code>Set-Cookie</code>.</li>
+    </ol>
+
+    <div class="callout callout-warning">
+      <strong>Watch out</strong>
+      The Network tab only shows headers for requests made <em>while the tab is open</em>. If you open DevTools after the page has already loaded, you'll miss the initial request. Always open DevTools first, then reload.
+    </div>
+  </section>
+
+  <section id="firefox">
+    <h2>Firefox DevTools — Storage Inspector</h2>
+    <p>
+      Firefox has a similar tool under the <strong>Storage</strong> tab. It works the same way as Chrome's Application tab:
+    </p>
+    <ol style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li>Open DevTools (<kbd>F12</kbd>).</li>
+      <li>Click the <strong>Storage</strong> tab.</li>
+      <li>Expand <strong>Cookies</strong> and click on your domain.</li>
+      <li>See the same columns: Name, Value, Domain, Path, Expires, etc.</li>
+    </ol>
+    <p>Firefox's Network tab also lets you inspect Cookie and Set-Cookie headers, just like Chrome.</p>
+  </section>
+
+  <section id="pitfalls">
+    <h2>Common Pitfalls</h2>
+
+    <h3>1. Cookie Not Being Sent</h3>
+    <p>If your request arrives at the server without cookies, check these:</p>
+    <ul style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li><strong>SameSite attribute:</strong> If the cookie is <code>SameSite=Strict</code> or <code>SameSite=Lax</code>, it won't be sent on cross-site requests (e.g. from <code>app.example.com</code> to <code>api.example.com</code> if they're treated as different sites).</li>
+      <li><strong>Path mismatch:</strong> A cookie set with <code>Path=/api</code> won't be sent to <code>/web/dashboard</code>.</li>
+      <li><strong>Domain mismatch:</strong> A cookie set on <code>.example.com</code> won't be sent to <code>other-domain.com</code>.</li>
+      <li><strong>Secure flag on HTTP localhost:</strong> A cookie with <code>Secure</code> only sends over HTTPS. On <code>http://localhost</code>, it won't be sent. Some browsers make exceptions for localhost, but not all.</li>
+    </ul>
+
+    <h3>2. Cookie Not Being Set</h3>
+    <p>If you expect a cookie but don't see it:</p>
+    <ul style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li>Open the <strong>Network tab</strong> and check the response headers for <code>Set-Cookie</code>. Is the server actually sending it?</li>
+      <li><strong>HttpOnly flag:</strong> An HttpOnly cookie won't appear in <code>document.cookie</code> — but it <em>will</em> appear in the Application tab. Don't use <code>document.cookie</code> to check if a cookie exists.</li>
+      <li><strong>SameSite=None requires Secure:</strong> If the server sends <code>SameSite=None</code> without <code>Secure</code>, the browser rejects the cookie entirely.</li>
+      <li><strong>Domain restrictions:</strong> The cookie's Domain must match the current page's domain (or be a parent domain).</li>
+    </ul>
+
+    <h3>3. Cookie Disappearing</h3>
+    <p>If a cookie was there and now it's gone:</p>
+    <ul style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li><strong>Session cookie:</strong> If no <code>Max-Age</code> or <code>Expires</code> was set, the cookie is deleted when the browser closes.</li>
+      <li><strong>Max-Age too short:</strong> A cookie with <code>Max-Age=60</code> expires after 1 minute.</li>
+      <li><strong>Server setting past Expires:</strong> Some servers accidentally send <code>Set-Cookie</code> with an <code>Expires</code> date in the past, which immediately expires the cookie.</li>
+    </ul>
+
+    <h3>4. CORS and Cookies</h3>
+    <p>
+      When your frontend at <code>app.example.com</code> makes a cross-origin request to <code>api.example.com</code>, cookies require extra setup on <strong>both sides</strong>:
+    </p>
+    <ul style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li><strong>Client:</strong> Use <code>credentials: 'include'</code> (fetch) or <code>withCredentials: true</code> (axios) to tell the browser to send cookies cross-origin.</li>
+      <li><strong>Server:</strong> Must respond with <code>Access-Control-Allow-Credentials: true</code>.</li>
+      <li><strong>Server:</strong> Cannot use <code>Access-Control-Allow-Origin: *</code> with credentials. The origin must be explicit (e.g. <code>https://app.example.com</code>).</li>
+    </ul>
+
+    <div class="callout callout-warning">
+      <strong>CORS is the #1 cookie blocker</strong>
+      Most "cookies aren't working" issues in single-page apps come down to missing <code>credentials: 'include'</code> on the client or missing <code>Access-Control-Allow-Credentials: true</code> on the server. Always check both sides.
+    </div>
+  </section>
+
+  <section id="react-tips">
+    <h2>React-Specific Debugging Tips</h2>
+
+    <ul style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li><strong>Network tab is your best friend.</strong> It tells you whether cookies are actually being sent and received. If you don't see a Cookie header in the request, no cookie is being sent.</li>
+      <li><code>console.log(document.cookie)</code> <strong>won't show HttpOnly cookies</strong> — that's by design! HttpOnly cookies are invisible to JavaScript. Use the Application tab instead.</li>
+      <li><strong>Check Response Headers</strong> in the Network tab for <code>Set-Cookie</code> in the login response. If the server isn't sending it, no cookie gets stored.</li>
+      <li>Verify <code>credentials: 'include'</code> is in <strong>all</strong> fetch/axios calls, not just the login call. The browser only sends cookies if this option is present.</li>
+      <li><strong>Common mistake:</strong> Forgetting to set <code>withCredentials: true</code> in axios defaults. Setting it on one call but not others causes intermittent cookie issues.</li>
+    </ul>
+  </section>
+
+  <section id="react-axios">
+    <h2>React + Axios Cookie Setup</h2>
+    <p>
+      Here's the correct way to configure axios and fetch for cookie-based authentication:
+    </p>
+
+<pre><code>// Axios instance with cookies
+const api = axios.create({
+  baseURL: '/api',
+  withCredentials: true  // sends HttpOnly cookies
+});
+
+// For individual requests
+axios.get('/api/data', { withCredentials: true });
+
+// Or for fetch
+fetch('/api/data', { credentials: 'include' });
+
+// React Native doesn't support cookies the same way
+// — use token-based auth instead</code></pre>
+
+    <div class="callout callout-note">
+      <strong>Why this matters</strong>
+      Without <code>withCredentials: true</code> (axios) or <code>credentials: 'include'</code> (fetch), the browser silently omits cookies from cross-origin requests. The request succeeds, but the server never receives your session cookie — so it treats you as unauthenticated.
+    </div>
+  </section>
+
+  <section id="debugging-checklist">
+    <h2>Debugging Checklist</h2>
+    <p>
+      When cookies aren't working, walk through this checklist:
+    </p>
+
+    <div class="diagram" style="max-width:600px; margin:0 auto;">
+      <div style="border:2px solid #3498db; border-radius:12px; padding:20px; background:#f8fbff;">
+        <div style="text-align:center; margin-bottom:16px;">
+          <div style="display:inline-block; background:#3498db; color:white; padding:8px 20px; border-radius:8px; font-weight:600;">
+            Is the cookie in the Network tab response headers?
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:center; gap:60px; margin-bottom:12px;">
+          <div style="text-align:center;">
+            <div style="color:#27ae60; font-weight:600;">YES ↓</div>
+          </div>
+          <div style="text-align:center;">
+            <div style="color:#e74c3c; font-weight:600;">NO ↓</div>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:center; gap:40px; margin-bottom:16px;">
+          <div style="border:1px solid #27ae60; border-radius:8px; padding:12px; width:200px; text-align:center; background:#f0fff0;">
+            <div style="font-weight:600;">Server is setting it</div>
+            <div style="font-size:0.85rem; color:#666;">Check browser rules below</div>
+          </div>
+          <div style="border:1px solid #e74c3c; border-radius:8px; padding:12px; width:200px; text-align:center; background:#fff0f0;">
+            <div style="font-weight:600;">Server issue</div>
+            <div style="font-size:0.85rem; color:#666;">Fix the Set-Cookie header</div>
+          </div>
+        </div>
+
+        <div style="border:1px solid #ddd; border-radius:8px; padding:14px; background:white; margin-bottom:8px;">
+          <div style="text-align:center; font-weight:600; margin-bottom:8px;">Check these browser-side rules:</div>
+          <div style="font-size:0.9rem; line-height:1.6;">
+            <div>☐ SameSite matches the request type?</div>
+            <div>☐ Path matches the request URL?</div>
+            <div>☐ Domain matches the current page?</div>
+            <div>☐ Secure flag matches HTTP vs HTTPS?</div>
+            <div>☐ Cookie hasn't expired?</div>
+          </div>
+        </div>
+
+        <div style="border:1px solid #f39c12; border-radius:8px; padding:14px; background:white;">
+          <div style="text-align:center; font-weight:600; margin-bottom:8px;">Check these CORS rules (cross-origin only):</div>
+          <div style="font-size:0.9rem; line-height:1.6;">
+            <div>☐ Client has credentials: 'include'?</div>
+            <div>☐ Server has Access-Control-Allow-Credentials: true?</div>
+            <div>☐ Server doesn't use Allow-Origin: *?</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="quiz">
+    <h2>Check Yourself</h2>
+
+    <div class="quiz" id="quiz1">
+      <h4>Quiz 1</h4>
+      <p>You log in, but the browser doesn't send the session cookie on subsequent requests. You check the Network tab and the cookie <em>is</em> in the response Set-Cookie header. What's the most likely cause?</p>
+      <ul class="quiz-options">
+        <li data-correct="false">The server is down</li>
+        <li data-correct="false">The cookie name is wrong</li>
+        <li data-correct="true">SameSite, Path, Domain, or Secure is blocking the cookie from being sent</li>
+        <li data-correct="false">The cookie is too large</li>
+      </ul>
+      <div class="quiz-feedback"></div>
+    </div>
+
+    <div class="quiz" id="quiz2">
+      <h4>Quiz 2</h4>
+      <p>You run <code>console.log(document.cookie)</code> and see nothing, but the Application tab shows the cookie is there. Why?</p>
+      <ul class="quiz-options">
+        <li data-correct="true">The cookie is HttpOnly — it's invisible to JavaScript by design</li>
+        <li data-correct="false">The cookie hasn't loaded yet</li>
+        <li data-correct="false">document.cookie is broken in your browser</li>
+        <li data-correct="false">The cookie is a session cookie</li>
+      </ul>
+      <div class="quiz-feedback"></div>
+    </div>
+
+    <div class="quiz" id="quiz3">
+      <h4>Quiz 3</h4>
+      <p>Your React app calls a cross-origin API. Cookies aren't being sent. You check the axios config and see <code>withCredentials: true</code>. What else should you check on the server?</p>
+      <ul class="quiz-options">
+        <li data-correct="false">The API uses GET instead of POST</li>
+        <li data-correct="false">The server's Content-Type header</li>
+        <li data-correct="true">The server has Access-Control-Allow-Credentials: true and doesn't use Allow-Origin: *</li>
+        <li data-correct="false">The server's port number</li>
+      </ul>
+      <div class="quiz-feedback"></div>
+    </div>
+  </section>
+
+  <section id="key-takeaways">
+    <h2>Key Takeaways</h2>
+    <ul style="margin-left:1.5rem;">
+      <li>The <strong>Application tab</strong> (Chrome) / <strong>Storage tab</strong> (Firefox) is where you inspect stored cookies and their attributes.</li>
+      <li>The <strong>Network tab</strong> shows you the raw Cookie and Set-Cookie headers — use it to confirm what's actually being sent.</li>
+      <li><code>document.cookie</code> can't see HttpOnly cookies. Use the Application tab instead.</li>
+      <li>Most cookie issues fall into four categories: not sent (SameSite/Path/Domain/Secure), not set (server-side), disappearing (expiry), or CORS blocking.</li>
+      <li>For React apps, <code>withCredentials: true</code> (axios) or <code>credentials: 'include'</code> (fetch) must be set on <strong>every</strong> cross-origin request.</li>
+      <li>When debugging, always start with the Network tab and work outward from there.</li>
+    </ul>
+  </section>
+
+  <div class="read-more">
+    <strong>Primary source:</strong> <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies" target="_blank">MDN: Using HTTP cookies</a> — the definitive reference for everything covered here.
+  </div>
+
+  <div class="callout callout-tip">
+    <strong>Questions?</strong>
+    Ask your teacher anything about this lesson. Debugging is a skill that improves with practice — the more you use the Network and Application tabs, the faster you'll spot cookie issues.
+  </div>
+
+  <div class="nav-links">
+    <a href="0005-tokens-and-cookies.html">← Previous: Tokens & Cookies</a>
+    <a href="0007-react-httpOnly-patterns.html">Next: React + HttpOnly →</a>
+  </div>
+
+  <div class="footer">
+    Cookie Learning Workspace · Lesson 6 of ?
+  </div>
+</main>
+
+<script>
+(function() {
+  const toggle = document.getElementById('themeToggle');
+  const saved = localStorage.getItem('theme');
+  if (saved === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  toggle.addEventListener('click', () => {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    document.documentElement.setAttribute('data-theme', isDark ? '' : 'dark');
+    localStorage.setItem('theme', isDark ? 'light' : 'dark');
+  });
+})();
+
+document.querySelectorAll('.quiz').forEach(quiz => {
+  const options = quiz.querySelectorAll('.quiz-options li');
+  const feedback = quiz.querySelector('.quiz-feedback');
+
+  options.forEach(option => {
+    option.addEventListener('click', () => {
+      options.forEach(o => {
+        o.classList.add('disabled');
+        if (o.dataset.correct === 'true') o.classList.add('correct');
+      });
+
+      if (option.dataset.correct === 'true') {
+        feedback.textContent = 'Correct!';
+        feedback.className = 'quiz-feedback show correct';
+      } else {
+        option.classList.add('incorrect');
+        feedback.textContent = 'Not quite. The correct answer is highlighted in green.';
+        feedback.className = 'quiz-feedback show incorrect';
+      }
+
+      if (quiz.id === 'quiz1') {
+        feedback.textContent = option.dataset.correct === 'true'
+          ? 'Correct! SameSite, Path, Domain, or Secure rules can block the browser from sending a cookie even when the server sets it correctly.'
+          : 'Not quite. The correct answer is SameSite, Path, Domain, or Secure blocking the cookie. The server is setting it — the browser is choosing not to send it.';
+      } else if (quiz.id === 'quiz2') {
+        feedback.textContent = option.dataset.correct === 'true'
+          ? 'Correct! HttpOnly cookies are invisible to document.cookie — that\'s the whole point of the HttpOnly flag (XSS protection).'
+          : 'Not quite. The correct answer is HttpOnly. The cookie exists but is intentionally hidden from JavaScript.';
+      } else if (quiz.id === 'quiz3') {
+        feedback.textContent = option.dataset.correct === 'true'
+          ? 'Correct! The server must respond with Access-Control-Allow-Credentials: true and cannot use a wildcard origin when credentials are involved.'
+          : 'Not quite. The correct answer is checking Access-Control-Allow-Credentials: true on the server, and that the server doesn\'t use Allow-Origin: *.';
+      }
+    });
+  });
+});
+</script>
+
+</body>
+</html>

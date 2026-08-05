@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson 1: What Cookies Are</title>
+  <link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+
+<button class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode">🌓</button>
+
+<nav class="sidebar">
+  <h3>Lessons</h3>
+  <ul>
+    <li><strong>1. What Cookies Are</strong></li>
+    <li><a href="0002-cookie-attributes.html">2. Cookie Attributes</a></li>
+    <li><a href="0003-cookie-security-attributes.html">3. Security Attributes</a></li>
+    <li><a href="0004-cookies-vs-storage.html">4. Cookies vs Storage</a></li>
+    <li><a href="0005-tokens-and-cookies.html">5. Tokens &amp; Cookies</a></li>
+    <li><a href="0006-cookie-debugging.html">6. Cookie Debugging</a></li>
+    <li><a href="0007-react-httpOnly-patterns.html">7. React + HttpOnly</a></li>
+    <li><a href="0008-best-practices.html">8. Best Practices</a></li>
+  </ul>
+  <h3 style="margin-top:1.5rem">In This Lesson</h3>
+  <ul>
+    <li><a href="#the-problem">The Problem</a></li>
+    <li><a href="#what-is-a-cookie">What Is a Cookie?</a></li>
+    <li><a href="#the-flow">The Full Flow</a></li>
+    <li><a href="#server-side">Server Side</a></li>
+    <li><a href="#browser-side">Browser Side</a></li>
+    <li><a href="#quiz">Check Yourself</a></li>
+    <li><a href="#key-takeaways">Key Takeaways</a></li>
+  </ul>
+</nav>
+
+<main>
+  <h1>What Cookies Are</h1>
+  <p class="subtitle">Lesson 1 — The foundation of state on the web</p>
+
+  <section id="the-problem">
+    <h2>The Problem: HTTP Is Stateless</h2>
+    <p>
+      Every HTTP request is independent. The server has no memory of who you are between requests.
+      You click a link, the server sends a page, and then it forgets you entirely. This is by design —
+      HTTP is a <strong>stateless</strong> protocol.
+    </p>
+    <p>
+      But web applications need state. A shopping cart needs to remember what you added. A login needs
+      to persist across pages. A preference for dark mode needs to survive a page reload.
+    </p>
+    <p>
+      Cookies were invented in 1994 by Lou Montulli at Netscape to solve exactly this problem:
+      <em>give the server a way to recognize a returning browser</em>.
+    </p>
+  </section>
+
+  <section id="what-is-a-cookie">
+    <h2>What Is a Cookie?</h2>
+    <p>
+      A cookie is a small piece of data (max ~4KB) that a <strong>server sends to the browser</strong>,
+      and the <strong>browser sends back</strong> with every subsequent request to that server.
+    </p>
+    <p>
+      Think of it like a name tag. The server gives you a name tag the first time you visit.
+      Every time you come back, you wear it, and the server reads it to remember who you are.
+    </p>
+
+    <div class="callout callout-note">
+      <strong>Key insight</strong>
+      The server never "remembers" you directly. It gives the browser a token (the cookie value),
+      and trusts the browser to send it back. The server then looks up what that token means.
+    </div>
+  </section>
+
+  <section id="the-flow">
+    <h2>The Full Flow</h2>
+
+    <div class="diagram">
+      <svg viewBox="0 0 600 320" xmlns="http://www.w3.org/2000/svg" style="max-width:500px">
+        <!-- Browser -->
+        <rect x="20" y="40" width="160" height="60" rx="8" fill="#3498db" opacity="0.15" stroke="#3498db" stroke-width="1.5"/>
+        <text x="100" y="65" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="600" fill="#2c3e50">Browser</text>
+        <text x="100" y="82" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#777">(Client)</text>
+
+        <!-- Server -->
+        <rect x="420" y="40" width="160" height="60" rx="8" fill="#e74c3c" opacity="0.15" stroke="#e74c3c" stroke-width="1.5"/>
+        <text x="500" y="65" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="600" fill="#2c3e50">Server</text>
+        <text x="500" y="82" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#777">(Website)</text>
+
+        <!-- Arrow 1: Request -->
+        <line x1="180" y1="55" x2="420" y2="55" stroke="#3498db" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+        <text x="300" y="48" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#3498db">1. GET /login</text>
+
+        <!-- Arrow 2: Response with Set-Cookie -->
+        <line x1="420" y1="90" x2="180" y2="90" stroke="#e74c3c" stroke-width="1.5" marker-end="url(#arrow-red)"/>
+        <text x="300" y="108" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#e74c3c">2. Set-Cookie: session=abc123</text>
+
+        <!-- Cookie jar -->
+        <rect x="40" y="135" width="140" height="50" rx="6" fill="#f39c12" opacity="0.2" stroke="#f39c12" stroke-width="1" stroke-dasharray="4"/>
+        <text x="110" y="157" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#e67e22">Cookie Jar</text>
+        <text x="110" y="173" text-anchor="middle" font-family="monospace" font-size="9" fill="#e67e22">session=abc123</text>
+
+        <!-- Arrow 3: Next request with cookie -->
+        <line x1="180" y1="210" x2="420" y2="210" stroke="#3498db" stroke-width="1.5" marker-end="url(#arrow-blue)"/>
+        <text x="300" y="203" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#3498db">3. Cookie: session=abc123</text>
+
+        <!-- Arrow 4: Personalized response -->
+        <line x1="420" y1="245" x2="180" y2="245" stroke="#e74c3c" stroke-width="1.5" marker-end="url(#arrow-red)"/>
+        <text x="300" y="263" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#e74c3c">4. Hello, Alice! (personalized page)</text>
+
+        <!-- Labels -->
+        <text x="300" y="300" text-anchor="middle" font-family="sans-serif" font-size="11" fill="#999" font-style="italic">The cookie makes the server "remember" you</text>
+
+        <!-- Arrow markers -->
+        <defs>
+          <marker id="arrow-blue" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#3498db"/>
+          </marker>
+          <marker id="arrow-red" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#e74c3c"/>
+          </marker>
+        </defs>
+      </svg>
+    </div>
+
+    <p>Here's what happens step by step:</p>
+    <ol style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li><strong>Request:</strong> Browser asks for a page (no cookie yet).</li>
+      <li><strong>Response:</strong> Server sends the page <em>plus</em> a <code>Set-Cookie</code> header.</li>
+      <li><strong>Browser stores it:</strong> The browser saves the cookie in its cookie jar for that domain.</li>
+      <li><strong>Next request:</strong> The browser automatically attaches the cookie via the <code>Cookie</code> header.</li>
+      <li><strong>Server reads it:</strong> The server looks up the session ID and knows who you are.</li>
+    </ol>
+  </section>
+
+  <section id="server-side">
+    <h2>How the Server Creates Cookies</h2>
+    <p>
+      The server sets a cookie by including a <code>Set-Cookie</code> HTTP response header:
+    </p>
+
+<pre><code>HTTP/1.1 200 OK
+Content-Type: text/html
+Set-Cookie: session_id=abc123def456
+Set-Cookie: user_preference=dark_mode
+
+&lt;html&gt;...page content...&lt;/html&gt;</code></pre>
+
+    <p>
+      A server can send multiple <code>Set-Cookie</code> headers — each one sets a separate cookie.
+      The browser stores all of them.
+    </p>
+
+    <div class="callout callout-tip">
+      <strong>Server-side examples</strong>
+      In Express.js: <code>res.cookie('session_id', 'abc123')</code><br>
+      In PHP: <code>setcookie('session_id', 'abc123')</code><br>
+      In Python/Flask: <code>response.set_cookie('session_id', 'abc123')</code>
+    </div>
+  </section>
+
+  <section id="browser-side">
+    <h2>How the Browser Handles Cookies</h2>
+    <p>
+      When the browser receives a <code>Set-Cookie</code> header, it:
+    </p>
+    <ol style="margin-left:1.5rem; margin-bottom:1.2rem;">
+      <li>Stores the cookie (name=value pair) tied to the domain.</li>
+      <li>On every future request to that domain, attaches <em>all</em> matching cookies via the <code>Cookie</code> header.</li>
+      <li>Automatically handles expiry, path, and domain rules.</li>
+    </ol>
+
+    <p>You can read cookies in JavaScript using <code>document.cookie</code>:</p>
+
+<pre><code>// Read all cookies
+console.log(document.cookie);
+// "session_id=abc123def456; user_preference=dark_mode"
+
+// Set a new cookie (client-side)
+document.cookie = "theme=blue; max-age=86400";</code></pre>
+
+    <div class="callout callout-warning">
+      <strong>Security note</strong>
+      <code>document.cookie</code> can only access cookies <em>without</em> the <code>HttpOnly</code> flag.
+      Cookies marked <code>HttpOnly</code> are invisible to JavaScript — this is how you protect session tokens from XSS attacks.
+      We'll cover this in <a href="0003-cookie-security-attributes.html">Lesson 3: Security Attributes</a>.
+    </div>
+  </section>
+
+  <section id="quiz">
+    <h2>Check Yourself</h2>
+
+    <div class="quiz" id="quiz1">
+      <h4>Quiz 1</h4>
+      <p>What HTTP header does the <strong>server</strong> use to create a cookie?</p>
+      <ul class="quiz-options">
+        <li data-correct="false">Cookie</li>
+        <li data-correct="true">Set-Cookie</li>
+        <li data-correct="false">X-Cookie</li>
+        <li data-correct="false">Create-Cookie</li>
+      </ul>
+      <div class="quiz-feedback"></div>
+    </div>
+
+    <div class="quiz" id="quiz2">
+      <h4>Quiz 2</h4>
+      <p>What HTTP header does the <strong>browser</strong> use to send cookies back?</p>
+      <ul class="quiz-options">
+        <li data-correct="true">Cookie</li>
+        <li data-correct="false">Set-Cookie</li>
+        <li data-correct="false">Send-Cookie</li>
+        <li data-correct="false">Cookie-Store</li>
+      </ul>
+      <div class="quiz-feedback"></div>
+    </div>
+
+    <div class="quiz" id="quiz3">
+      <h4>Quiz 3</h4>
+      <p>Why is HTTP called "stateless"?</p>
+      <ul class="quiz-options">
+        <li data-correct="false">It cannot send data</li>
+        <li data-correct="false">It only works with HTTPS</li>
+        <li data-correct="true">Each request is independent — the server forgets you between requests</li>
+        <li data-correct="false">It does not support cookies</li>
+      </ul>
+      <div class="quiz-feedback"></div>
+    </div>
+  </section>
+
+  <section id="key-takeaways">
+    <h2>Key Takeaways</h2>
+    <ul style="margin-left:1.5rem;">
+      <li>HTTP is stateless — cookies solve this by giving the server a way to recognize a browser.</li>
+      <li>The server creates cookies via the <code>Set-Cookie</code> response header.</li>
+      <li>The browser stores them and sends them back via the <code>Cookie</code> request header.</li>
+      <li>Cookies are small (~4KB), per-domain, and automatically attached to every request.</li>
+      <li><code>document.cookie</code> lets JavaScript read/write non-<code>HttpOnly</code> cookies.</li>
+    </ul>
+  </section>
+
+  <div class="read-more">
+    <strong>Primary source:</strong> <a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Cookies" target="_blank">MDN: Using HTTP cookies</a> — the definitive reference for everything covered here.
+  </div>
+
+  <div class="callout callout-tip">
+    <strong>Questions?</strong>
+    Ask your teacher anything about this lesson. Understanding the cookie flow is the foundation — everything else builds on it.
+  </div>
+
+  <div class="nav-links">
+    <span></span>
+    <a href="0002-cookie-attributes.html">Next: Cookie Attributes →</a>
+  </div>
+
+  <div class="footer">
+    Cookie Learning Workspace · Lesson 1 of ?
+  </div>
+</main>
+
+<script>
+(function() {
+  const toggle = document.getElementById('themeToggle');
+  const saved = localStorage.getItem('theme');
+  if (saved === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  toggle.addEventListener('click', () => {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    document.documentElement.setAttribute('data-theme', isDark ? '' : 'dark');
+    localStorage.setItem('theme', isDark ? 'light' : 'dark');
+  });
+})();
+
+document.querySelectorAll('.quiz').forEach(quiz => {
+  const options = quiz.querySelectorAll('.quiz-options li');
+  const feedback = quiz.querySelector('.quiz-feedback');
+
+  options.forEach(option => {
+    option.addEventListener('click', () => {
+      options.forEach(o => {
+        o.classList.add('disabled');
+        if (o.dataset.correct === 'true') o.classList.add('correct');
+      });
+
+      if (option.dataset.correct === 'true') {
+        feedback.textContent = 'Correct! The server uses Set-Cookie, and the browser uses Cookie.';
+        feedback.className = 'quiz-feedback show correct';
+      } else {
+        option.classList.add('incorrect');
+        feedback.textContent = 'Not quite. The correct answer is highlighted in green.';
+        feedback.className = 'quiz-feedback show incorrect';
+      }
+
+      // Fix feedback text per quiz
+      if (quiz.id === 'quiz1') {
+        feedback.textContent = option.dataset.correct === 'true'
+          ? 'Correct! The server uses the Set-Cookie response header to create cookies.'
+          : 'Not quite. The correct answer is Set-Cookie — the response header the server sends.';
+      } else if (quiz.id === 'quiz2') {
+        feedback.textContent = option.dataset.correct === 'true'
+          ? 'Correct! The browser sends cookies back using the Cookie request header.'
+          : 'Not quite. The correct answer is Cookie — the request header the browser sends.';
+      } else if (quiz.id === 'quiz3') {
+        feedback.textContent = option.dataset.correct === 'true'
+          ? 'Correct! HTTP has no memory between requests. Cookies add that memory.'
+          : 'Not quite. "Stateless" means each request is independent — the server has no memory of previous requests.';
+      }
+    });
+  });
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lesson 4: Cookies vs localStorage vs sessionStorage</title>
+  <link rel="stylesheet" href="../assets/lesson.css">
+</head>
+<body>
+
+<button class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode">🌓</button>
+
+<nav class="sidebar">
+  <h3>Lessons</h3>
+  <ul>
+    <li><a href="0001-what-cookies-are.html">1. What Cookies Are</a></li>
+    <li><a href="0002-cookie-attributes.html">2. Cookie Attributes</a></li>
+    <li><a href="0003-cookie-security-attributes.html">3. Security Attributes</a></li>
+    <li><strong>4. Cookies vs Storage</strong></li>
+    <li><a href="0005-tokens-and-cookies.html">5. Tokens &amp; Cookies</a></li>
+    <li><a href="0006-cookie-debugging.html">6. Cookie Debugging</a></li>
+    <li><a href="0007-react-httpOnly-patterns.html">7. React + HttpOnly</a></li>
+    <li><a href="0008-best-practices.html">8. Best Practices</a></li>
+  </ul>
+  <h3 style="margin-top:1.5rem">In This Lesson</h3>
+  <ul>
+    <li><a href="#comparison-table">Comparison Table</a></li>
+    <li><a href="#localstorage">localStorage</a></li>
+    <li><a href="#sessionstorage">sessionStorage</a></li>
+    <li><a href="#indexeddb">IndexedDB</a></li>
+    <li><a href="#decision-guide">When to Use Which</a></li>
+    <li><a href="#react-patterns">React Patterns</a></li>
+    <li><a href="#quiz">Check Yourself</a></li>
+    <li><a href="#key-takeaways">Key Takeaways</a></li>
+  </ul>
+</nav>
+
+<main>
+  <h1>Cookies vs localStorage vs sessionStorage</h1>
+  <p class="subtitle">Lesson 4 — Choosing the right storage mechanism</p>
+
+  <section id="comparison-table">
+    <h2>Comparison Table</h2>
+    <p>
+      The browser gives you several ways to store data. Each has different trade-offs around
+      size, lifetime, scope, and server visibility. Here's how they compare:
+    </p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Feature</th>
+            <th>Cookie</th>
+            <th>localStorage</th>
+            <th>sessionStorage</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Sent to server</strong></td>
+            <td>Yes (every request)</td>
+            <td>No</td>
+            <td>No</td>
+          </tr>
+          <tr>
+            <td><strong>Size limit</strong></td>
+            <td>~4KB</td>
+            <td>~5–10MB</td>
+            <td>~5–10MB</td>
+          </tr>
+          <tr>
+            <td><strong>Expiry</strong></td>
+            <td>Configurable</td>
+            <td>Never (until explicitly deleted)</td>
+            <td>On tab close</td>
+          </tr>
+          <tr>
+            <td><strong>Scope</strong></td>
+            <td>Per domain + path</td>
+            <td>Per origin</td>
+            <td>Per origin + tab</td>
+          </tr>
+          <tr>
+            <td><strong>Accessible from JS</strong></td>
+            <td>Yes (unless HttpOnly)</td>
+            <td>Yes</td>
+            <td>Yes</td>
+          </tr>
+          <tr>
+            <td><strong>Shared across tabs</strong></td>
+            <td>Yes</td>
+            <td>Yes</td>
+            <td>No</td>
+          </tr>
+          <tr>
+            <td><strong>API complexity</strong></td>
+            <td>String-based (document.cookie)</td>
+            <td>Simple key-value</td>
+            <td>Simple key-value</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout callout-note">
+      <strong>Key insight</strong>
+      The fundamental difference: cookies are sent to the server automatically, while localStorage
+      and sessionStorage stay entirely in the browser. This makes cookies unique for authentication
+      but wasteful for storing non-server data.
+    </div>
+  </section>
+
+  <section id="localstorage">
+    <h2>localStorage</h2>
+    <p>
+      <code>localStorage</code> is the Web Storage API's persistent store. It gives you a simple
+      key-value interface where <em>all values are strings</em>.
+    </p>
+
+    <h3>Characteristics</h3>
+    <ul style="margin-left: 1.5rem; margin-bottom: 1.2rem;">
+      <li>Key-value pairs, strings only (must serialize/deserialize objects with <code>JSON.stringify</code> / <code>JSON.parse</code>)</li>
+      <li>Persists until explicitly deleted — no automatic expiry</li>
+      <li>Shared across all tabs and windows of the same origin</li>
+      <li>Never sent to the server</li>
+      <li>~5–10MB storage limit (varies by browser)</li>
+    </ul>
+
+    <h3>API</h3>
+<pre><code>// Store a value
+localStorage.setItem('theme', 'dark');
+
+// Retrieve it
+const theme = localStorage.getItem('theme'); // "dark"
+
+// Remove a key
+localStorage.removeItem('theme');
+
+// Clear everything
+localStorage.clear();
+
+// Store objects (must serialize)
+localStorage.setItem('user', JSON.stringify({ name: 'Alice', role: 'admin' }));
+const user = JSON.parse(localStorage.getItem('user'));</code></pre>
+
+    <h3>Use Cases</h3>
+    <ul style="margin-left: 1.5rem; margin-bottom: 1.2rem;">
+      <li>User preferences (theme, language, layout)</li>
+      <li>Cached data that doesn't change often</li>
+      <li>Non-sensitive UI state that should survive page reloads</li>
+      <li>Feature flags or A/B test assignments</li>
+    </ul>
+
+    <div class="callout callout-warning">
+      <strong>Never store sensitive data in localStorage</strong>
+      It's accessible to any JavaScript running on the page, making it vulnerable to XSS attacks.
+      Auth tokens should always go in HttpOnly cookies instead.
+    </div>
+  </section>
+
+  <section id="sessionstorage">
+    <h2>sessionStorage</h2>
+    <p>
+      <code>sessionStorage</code> has the exact same API as localStorage, but with a shorter lifetime
+      and narrower scope.
+    </p>
+
+    <h3>Characteristics</h3>
+    <ul style="margin-left: 1.5rem; margin-bottom: 1.2rem;">
+      <li>Same key-value API as localStorage</li>
+      <li>Cleared when the tab or browser is closed</li>
+      <li><strong>Not shared across tabs</strong> — each tab has its own storage</li>
+      <li>Data from <code>window.open</code> is copied to the new tab's sessionStorage</li>
+    </ul>
+
+    <h3>API</h3>
+<pre><code>// Identical API to localStorage
+sessionStorage.setItem('formStep', '2');
+const step = sessionStorage.getItem('formStep'); // "2"
+sessionStorage.removeItem('formStep');</code></pre>
+
+    <h3>Use Cases</h3>
+    <ul style="margin-left: 1.5rem; margin-bottom: 1.2rem;">
+      <li>Multi-step form data that shouldn't persist after closing the tab</li>
+      <li>Single-tab workflows (e.g., a checkout wizard)</li>
+      <li>Temporary state that's too complex for a URL parameter</li>
+      <li>Preventing duplicate form submissions (store a "submitted" flag)</li>
+    </ul>
+  </section>
+
+  <section id="indexeddb">
+    <h2>IndexedDB (Brief)</h2>
+    <p>
+      IndexedDB is the browser's built-in database. It handles structured data, large volumes
+      (hundreds of MB or more), and supports indexes for fast queries.
+    </p>
+
+    <h3>When to Consider IndexedDB</h3>
+    <ul style="margin-left: 1.5rem; margin-bottom: 1.2rem;">
+      <li>You need to store more than a few MB of data</li>
+      <li>Data is structured (objects with properties you want to query)</li>
+      <li>You need to work offline (Progressive Web Apps)</li>
+      <li>You need to cache API responses or large datasets</li>
+    </ul>
+
+    <h3>Trade-offs</h3>
+    <ul style="margin-left: 1.5rem; margin-bottom: 1.2rem;">
+      <li>Async API — more complex than localStorage's synchronous calls</li>
+      <li>No simple <code>.setItem()</code> — requires opening a database, creating object stores, and using transactions</li>
+      <li>Overkill for simple key-value needs</li>
+    </ul>
+
+    <div class="callout callout-note">
+      <strong>Rule of thumb</strong>
+      Start with localStorage. Move to IndexedDB only when you hit its limits — large datasets,
+      complex queries, or offline requirements.
+    </div>
+  </section>
+
+  <section id="decision-guide">
+    <h2>When to Use Which — Decision Guide</h2>
+
+    <div class="diagram">
+      <svg viewBox="0 0 600 380" xmlns="http://www.w3.org/2000/svg" style="max-width:550px">
+        <!-- Start -->
+        <rect x="220" y="10" width="160" height="40" rx="20" fill="#3498db" opacity="0.15" stroke="#3498db" stroke-width="1.5"/>
+        <text x="300" y="35" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="600" fill="#2c3e50">Need to store data?</text>
+
+        <!-- Q1: Server needs it? -->
+        <line x1="300" y1="50" x2="300" y2="80" stroke="#666" stroke-width="1"/>
+        <polygon points="300,80 260,100 300,120 340,100" fill="#f39c12" opacity="0.2" stroke="#f39c12" stroke-width="1.5"/>
+        <text x="300" y="105" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#2c3e50">Server needs it?</text>
+
+        <!-- Yes: Cookie -->
+        <line x1="340" y1="100" x2="460" y2="100" stroke="#e74c3c" stroke-width="1.5"/>
+        <text x="400" y="95" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#e74c3c">Yes</text>
+        <rect x="460" y="80" width="120" height="40" rx="8" fill="#e74c3c" opacity="0.15" stroke="#e74c3c" stroke-width="1.5"/>
+        <text x="520" y="105" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="600" fill="#e74c3c">Cookie</text>
+
+        <!-- No -->
+        <line x1="300" y1="120" x2="300" y2="150" stroke="#666" stroke-width="1"/>
+        <text x="310" y="140" font-family="sans-serif" font-size="10" fill="#666">No</text>
+
+        <!-- Q2: Auth token? -->
+        <polygon points="300,150 240,170 300,190 360,170" fill="#f39c12" opacity="0.2" stroke="#f39c12" stroke-width="1.5"/>
+        <text x="300" y="174" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#2c3e50">Auth token?</text>
+
+        <!-- Yes: HttpOnly Cookie -->
+        <line x1="360" y1="170" x2="460" y2="170" stroke="#e74c3c" stroke-width="1.5"/>
+        <text x="410" y="165" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#e74c3c">Yes</text>
+        <rect x="460" y="150" width="130" height="40" rx="8" fill="#e74c3c" opacity="0.15" stroke="#e74c3c" stroke-width="1.5"/>
+        <text x="525" y="168" text-anchor="middle" font-family="sans-serif" font-size="10" font-weight="600" fill="#e74c3c">HttpOnly Cookie</text>
+        <text x="525" y="182" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#e74c3c">(never localStorage!)</text>
+
+        <!-- No -->
+        <line x1="300" y1="190" x2="300" y2="220" stroke="#666" stroke-width="1"/>
+        <text x="310" y="210" font-family="sans-serif" font-size="10" fill="#666">No</text>
+
+        <!-- Q3: Needs to persist? -->
+        <polygon points="300,220 230,240 300,260 370,240" fill="#f39c12" opacity="0.2" stroke="#f39c12" stroke-width="1.5"/>
+        <text x="300" y="244" text-anchor="middle" font-family="sans-serif" font-size="9" fill="#2c3e50">Persists across tabs?</text>
+
+        <!-- Yes: localStorage -->
+        <line x1="370" y1="240" x2="460" y2="240" stroke="#27ae60" stroke-width="1.5"/>
+        <text x="415" y="235" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#27ae60">Yes</text>
+        <rect x="460" y="220" width="120" height="40" rx="8" fill="#27ae60" opacity="0.15" stroke="#27ae60" stroke-width="1.5"/>
+        <text x="520" y="245" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="600" fill="#27ae60">localStorage</text>
+
+        <!-- No -->
+        <line x1="300" y1="260" x2="300" y2="290" stroke="#666" stroke-width="1"/>
+        <text x="310" y="280" font-family="sans-serif" font-size="10" fill="#666">No</text>
+
+        <!-- Q4: Large data? -->
+        <polygon points="300,290 240,310 300,330 360,310" fill="#f39c12" opacity="0.2" stroke="#f39c12" stroke-width="1.5"/>
+        <text x="300" y="314" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#2c3e50">Large dataset?</text>
+
+        <!-- Yes: IndexedDB -->
+        <line x1="360" y1="310" x2="460" y2="310" stroke="#8e44ad" stroke-width="1.5"/>
+        <text x="410" y="305" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#8e44ad">Yes</text>
+        <rect x="460" y="290" width="120" height="40" rx="8" fill="#8e44ad" opacity="0.15" stroke="#8e44ad" stroke-width="1.5"/>
+        <text x="520" y="315" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="600" fill="#8e44ad">IndexedDB</text>
+
+        <!-- No: sessionStorage -->
+        <line x1="300" y1="330" x2="300" y2="360" stroke="#666" stroke-width="1"/>
+        <text x="310" y="350" font-family="sans-serif" font-size="10" fill="#666">No</text>
+        <rect x="230" y="340" width="140" height="35" rx="8" fill="#3498db" opacity="0.15" stroke="#3498db" stroke-width="1.5"/>
+        <text x="300" y="362" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="600" fill="#3498db">sessionStorage</text>
+      </svg>
+    </div>
+
+    <h3>Quick Reference</h3>
+    <ul style="margin-left: 1.5rem; margin-bottom: 1.2rem;">
+      <li><strong>Need data on the server?</strong> → Cookie</li>
+      <li><strong>Auth token?</strong> → HttpOnly cookie (NEVER localStorage)</li>
+      <li><strong>User preference that persists?</strong> → localStorage</li>
+      <li><strong>Form wizard data?</strong> → sessionStorage</li>
+      <li><strong>Large offline cache?</strong> → IndexedDB</li>
+    </ul>
+  </section>
+
+  <section id="react-patterns">
+    <h2>React Patterns</h2>
+    <p>
+      In React, cookies and Web Storage serve different roles. Cookies are managed by the browser
+      at the HTTP level — React doesn't create them. But localStorage and sessionStorage pair
+      naturally with React state.
+    </p>
+
+    <h3>Theme Persistence with localStorage</h3>
+    <p>
+      A common pattern: use <code>useState</code> for the current value, and <code>useEffect</code>
+      to sync with localStorage.
+    </p>
+<pre><code>import { useState, useEffect } from 'react';
+
+function ThemeToggle() {
+  const [theme, setTheme] = useState(() =&gt; {
+    return localStorage.getItem('theme') || 'light';
+  });
+
+  useEffect(() =&gt; {
+    localStorage.setItem('theme', theme);
+    document.documentElement.setAttribute('data-theme', theme);
+  }, [theme]);
+
+  return (
+    &lt;button onClick={() =&gt; setTheme(theme === 'light' ? 'dark' : 'light')}&gt;
+      Current: {theme}
+    &lt;/button&gt;
+  );
+}</code></pre>
+
+    <div class="callout callout-note">
+      <strong>How it works</strong>
+      The lazy initializer in <code>useState(() =&gt; ...)</code> reads localStorage once on mount.
+      Every time <code>theme</code> changes, the <code>useEffect</code> writes it back. This gives
+      you reactive state <em>and</em> persistence.
+    </div>
+
+    <h3>Cookies Are Invisible to React State</h3>
+    <p>
+      Cookies don't participate in React's rendering cycle. They're set by HTTP headers or
+      <code>document.cookie</code>, and the browser attaches them to requests automatically.
+      You don't need — and shouldn't use — React state to manage cookies.
+    </p>
+<pre><code>// This is NOT how you manage auth cookies.
+// The server sets the cookie via Set-Cookie header.
+// React doesn't need to know about it.
+
+// ❌ Don't do this
+const [token, setToken] = useState(document.cookie);
+
+// ✅ Do this — let the browser handle cookies
+// The browser sends the cookie automatically with fetch/axios</code></pre>
+
+    <h3>Custom Hook for Web Storage</h3>
+<pre><code>import { useState, useEffect } from 'react';
+
+function useLocalStorage(key, initialValue) {
+  const [value, setValue] = useState(() =&gt; {
+    const stored = localStorage.getItem(key);
+    return stored !== null ? JSON.parse(stored) : initialValue;
+  });
+
+  useEffect(() =&gt; {
+    localStorage.setItem(key, JSON.stringify(value));
+  }, [key, value]);
+
+  return [value, setValue];
+}
+
+// Usage
+const [settings, setSettings] = useLocalStorage('settings', {
+  fontSize: 16,
+  notifications: true,
+});</code></pre>
+  </section>
+
+  <section id="quiz">
+    <h2>Check Yourself</h2>
+
+    <div class="quiz" id="quiz1">
+      <h4>Quiz 1</h4>
+      <p>You need to store a user's JWT auth token. Which mechanism should you use?</p>
+      <ul class="quiz-options">
+        <li data-correct="false">localStorage — it's persistent and easy to access</li>
+        <li data-correct="true">HttpOnly cookie — inaccessible to JavaScript, protected from XSS</li>
+        <li data-correct="false">sessionStorage — it clears when the tab closes</li>
+        <li data-correct="false">IndexedDB — it has the most storage space</li>
+      </ul>
+      <div class="quiz-feedback"></div>
+    </div>
+
+    <div class="quiz" id="quiz2">
+      <h4>Quiz 2</h4>
+      <p>A user sets their language preference in Tab A. They open Tab B on the same site. Which storage shows the same preference?</p>
+      <ul class="quiz-options">
+        <li data-correct="true">localStorage — shared across all tabs of the same origin</li>
+        <li data-correct="false">sessionStorage — it's isolated per tab</li>
+        <li data-correct="false">Neither — both are tab-scoped</li>
+        <li data-correct="false">IndexedDB — it's the only cross-tab storage</li>
+      </ul>
+      <div class="quiz-feedback"></div>
+    </div>
+
+    <div class="quiz" id="quiz3">
+      <h4>Quiz 3</h4>
+      <p>You're building a multi-step checkout form. The user should NOT be able to resume if they close the tab. Which storage?</p>
+      <ul class="quiz-options">
+        <li data-correct="false">localStorage — it persists forever</li>
+        <li data-correct="false">Cookie — it can be configured to expire</li>
+        <li data-correct="true">sessionStorage — it's cleared when the tab closes</li>
+        <li data-correct="false">None — use URL parameters instead</li>
+      </ul>
+      <div class="quiz-feedback"></div>
+    </div>
+  </section>
+
+  <section id="key-takeaways">
+    <h2>Key Takeaways</h2>
+    <ul style="margin-left: 1.5rem;">
+      <li>Cookies are sent to the server on every request — localStorage and sessionStorage are browser-only.</li>
+      <li>localStorage persists forever; sessionStorage dies when the tab closes.</li>
+      <li>localStorage is shared across tabs; sessionStorage is per-tab.</li>
+      <li>Never store auth tokens in localStorage — use HttpOnly cookies.</li>
+      <li>In React, use <code>useState</code> + <code>useEffect</code> to sync localStorage with component state.</li>
+      <li>For large structured data, reach for IndexedDB instead of Web Storage.</li>
+    </ul>
+  </section>
+
+  <div class="read-more">
+    <strong>Primary source:</strong> <a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Storage_API" target="_blank">MDN Web Storage API</a> — the definitive reference for localStorage and sessionStorage.
+  </div>
+
+  <div class="callout callout-tip">
+    <strong>Questions?</strong>
+    Ask your teacher anything about this lesson. Knowing when to use each storage mechanism prevents
+    both security bugs and unnecessary complexity.
+  </div>
+
+  <div class="nav-links">
+    <a href="0003-cookie-security-attributes.html">← Previous: Security Attributes</a>
+    <a href="0005-tokens-and-cookies.html">Next: Tokens & Cookies →</a>
+  </div>
+
+  <div class="footer">
+    Cookie Learning Workspace · Lesson 4 of 7
+  </div>
+</main>
+
+<script>
+(function() {
+  const toggle = document.getElementById('themeToggle');
+  const saved = localStorage.getItem('theme');
+  if (saved === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  toggle.addEventListener('click', () => {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    document.documentElement.setAttribute('data-theme', isDark ? '' : 'dark');
+    localStorage.setItem('theme', isDark ? 'light' : 'dark');
+  });
+})();
+
+document.querySelectorAll('.quiz').forEach(quiz => {
+  const options = quiz.querySelectorAll('.quiz-options li');
+  const feedback = quiz.querySelector('.quiz-feedback');
+
+  const feedbackText = {
+    quiz1: {
+      correct: 'Correct! HttpOnly cookies are inaccessible to JavaScript, making them the safe choice for auth tokens.',
+      incorrect: 'Not quite. Auth tokens must go in HttpOnly cookies — localStorage is readable by any JS on the page, making it vulnerable to XSS.'
+    },
+    quiz2: {
+      correct: 'Correct! localStorage is shared across all tabs of the same origin.',
+      incorrect: 'Not quite. localStorage is shared across tabs — sessionStorage is the one that\'s per-tab.'
+    },
+    quiz3: {
+      correct: 'Correct! sessionStorage is cleared when the tab closes, making it perfect for temporary single-session data.',
+      incorrect: 'Not quite. sessionStorage is the right choice — it\'s automatically cleared when the tab closes.'
+    }
+  };
+
+  options.forEach(option => {
+    option.addEventListener('click', () => {
+      options.forEach(o => {
+        o.classList.add('disabled');
+        if (o.dataset.correct === 'true') o.classList.add('correct');
+      });
+
+      const isCorrect = option.dataset.correct === 'true';
+      if (!isCorrect) option.classList.add('incorrect');
+
+      const texts = feedbackText[quiz.id];
+      feedback.textContent = isCorrect ? texts.correct : texts.incorrect;
+      feedback.className = `quiz-feedback show ${isCorrect ? 'correct' : 'incorrect'}`;
+    });
+  });
+});
+</script>
+
+</body>
+</html>
